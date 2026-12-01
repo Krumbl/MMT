@@ -177,6 +177,15 @@ end
 
 mod.IsPushable = IsPushable
 
+-- quests the user chose to ignore (can't be shared, or just not wanted):
+-- never shared automatically and left out of the sharing window and warning.
+-- [questID] = title
+function mod.IgnoredQuests()
+    M.db.shareIgnored = M.db.shareIgnored or {}
+    return M.db.shareIgnored
+end
+function mod.IsIgnored(questID) return mod.IgnoredQuests()[questID] ~= nil end
+
 -- Pushes quests of your log to the group one after another (the game drops
 -- pushes that come too fast). stale() (optional) cancels a push that is due;
 -- onPush(id) (optional) runs when a quest was really pushed. A push that comes
@@ -273,6 +282,7 @@ local function ShareNew(questID)
     if not M.enabled or not IsInGroup() then return end
     local cfg = M.db
     if not (cfg.autoShare or cfg.announceNoShare) then return end
+    if mod.IsIgnored(questID) then return end
     if sharedOffer[questID] and GetTime() - sharedOffer[questID] < 120 then
         M:Debug("quest %s came from a group member, not shared again", tostring(questID))
         return
@@ -331,7 +341,7 @@ local function ShareOnJoin(only, retry)
     local list, targets = {}, {}
     for id, q in pairs(rec.quests) do
         -- done quests have nothing left to do; quests from a group member just came from them
-        if q.state ~= 1 and not queued[id] and not (sharedOffer[id] and now - sharedOffer[id] < 120) then
+        if q.state ~= 1 and not mod.IsIgnored(id) and not queued[id] and not (sharedOffer[id] and now - sharedOffer[id] < 120) then
             local who = {}
             for _, guid in ipairs(NeedingUnits(id, only, retry)) do
                 local at = pushedTo[guid] and pushedTo[guid][id]

@@ -20,7 +20,7 @@ local M = mod.M
 local UI = MMT.UI
 
 local ROWS, ROW_H = 16, 20
-local QUEST_W, CELL_W, ACT_W, MAXCOL = 250, 46, 100, 12
+local QUEST_W, CELL_W, ACT_W, MAXCOL = 250, 46, 126, 12   -- ACT_W: Share/Ask button + ignore button
 local MIN_W = 600       -- the option checkboxes need this much room
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32,
                     SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
@@ -30,7 +30,7 @@ local CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14:14|t"
 local GREY, GREEN, RED = "|cff808080", "|cff60e060", "|cffff6060"
 
 local win
-local view = { flat = {}, members = {}, offset = 0, shareable = {} }
+local view = { flat = {}, members = {}, offset = 0, shareable = {}, ignoredMode = false }
 
 ---------------------------------------------------------------------------
 -- Data
@@ -110,9 +110,26 @@ local function StateOf(key, id, questLevel)
     return InGroup(key) and "miss" or "away"
 end
 
+local function CountIgnored()
+    local n = 0
+    for _ in pairs(mod.IgnoredQuests()) do n = n + 1 end
+    return n
+end
+
+-- the list of ignored quests (with their titles as stored when ignored)
+local function BuildIgnored()
+    local items = {}
+    for id, title in pairs(mod.IgnoredQuests()) do
+        items[#items + 1] = { ignored = true, info = { id = id, title = type(title) == "string" and title or ("quest " .. id), level = 0, zone = "" } }
+    end
+    table.sort(items, function(a, b) return tostring(a.info.title) < tostring(b.info.title) end)
+    view.flat, view.shareable, view.total, view.withGaps = items, {}, #items, 0
+end
+
 local function Build()
     local members = Members()
     view.members = members
+    if view.ignoredMode then return BuildIgnored() end
     local quests = {}
     for _, key in ipairs(members) do
         local rec = mod.QuestsOf(key)
@@ -123,6 +140,7 @@ local function Build()
     local items = {}
     local total, withGaps = 0, 0
     for id, info in pairs(quests) do
+      if not mod.IsIgnored(id) then
         local states, gaps, missing, holders = {}, 0, 0, {}
         for i, key in ipairs(members) do
             local st = StateOf(key, id, info.level)
@@ -147,6 +165,7 @@ local function Build()
             end
             items[#items + 1] = it
         end
+      end
     end
     table.sort(items, function(a, b)
         if a.info.zone ~= b.info.zone then return a.info.zone < b.info.zone end
@@ -187,6 +206,13 @@ local function RowTooltip(row)
     local it = row.item
     if not it then return end
     local info = it.info
+    if it.ignored then
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(tostring(info.title), 1, 0.82, 0)
+        GameTooltip:AddLine("Ignored: never shared automatically, not listed in the overview.", 0.7, 0.7, 0.7, true)
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(("[%s] %s"):format(tostring(info.level), tostring(info.title)), 1, 0.82, 0)
     GameTooltip:AddLine(info.zone, 0.7, 0.7, 0.7)
@@ -206,11 +232,27 @@ local function RowTooltip(row)
     GameTooltip:Show()
 end
 
+local Rebuild, CheckSyncSoon   -- defined below
+
+local function IgnoreClick(btn)
+    local it = btn.item
+    if not it or it.ignored then return end
+    mod.IgnoredQuests()[it.info.id] = tostring(it.info.title or ("quest " .. it.info.id))
+    MMT.Print("Ignoring %s. Unignore it from the \"Ignored quests\" list in this window.", mod.QuestLink(it.info.id, it.info.title))
+    Rebuild()
+    if CheckSyncSoon then CheckSyncSoon() end
+end
+
 local function ActionClick(btn)
     local it = btn.item
     if not it then return end
     local id, link = it.info.id, mod.QuestLink(it.info.id, it.info.title)
-    if btn.kind == "share" then
+    if btn.kind == "unignore" then
+        mod.IgnoredQuests()[id] = nil
+        MMT.Print("No longer ignoring %s.", link)
+        Rebuild()
+        if CheckSyncSoon then CheckSyncSoon() end
+    elseif btn.kind == "share" then
         mod.PushQuests({ id })
         MMT.Print("Sharing %s with your group.", link)
     elseif btn.kind == "ask" then
@@ -250,7 +292,15 @@ local function Update()
             row:Show()
             for c = 1, MAXCOL do row.cells[c]:SetText("") end
             row.action:Hide()
-            if e.zone then
+            row.ignore:Hide()
+            if e.ignored then
+                row.item = e
+                row.title:SetWidth(QUEST_W + n * CELL_W)
+                row.title:SetText("|cffffffff" .. tostring(e.info.title) .. "|r")
+                local a = row.action
+                a.item, a.kind, a.asker = e, "unignore", nil
+                a.label:SetText("Unignore"); a:Show()
+            elseif e.zone then
                 row.title:SetText("|cffffd100" .. e.zone .. "|r")
                 row.title:SetWidth(QUEST_W + n * CELL_W)
             else
@@ -259,6 +309,8 @@ local function Update()
                 local colour = e.mine and "|cffffffff" or "|cffb0b0b0"
                 row.title:SetText(("%s[%s] %s|r"):format(colour, tostring(e.info.level), tostring(e.info.title)))
                 for c = 1, n do row.cells[c]:SetText(CELL_TEXT[e.states[c]] or "") end
+                row.ignore.item = e
+                row.ignore:Show()
                 local a = row.action
                 a.item, a.asker = e, nil
                 if e.mine and e.missing > 0 and e.pushable then
@@ -272,14 +324,23 @@ local function Update()
     end
 
     local last = math.min(#flat, view.offset + ROWS)
-    win.summary:SetText(("%d quests, %d not on every eligible member.   %s"):format(view.total or 0, view.withGaps or 0,
-        #flat > ROWS and ("Showing lines %d-%d of %d (mouse wheel)."):format(view.offset + 1, last, #flat) or ""))
+    local scroll = #flat > ROWS and ("Showing lines %d-%d of %d (mouse wheel)."):format(view.offset + 1, last, #flat) or ""
+    if view.ignoredMode then
+        win.summary:SetText(("%d ignored quest%s.   %s"):format(#flat, #flat == 1 and "" or "s", scroll))
+        win.empty:SetText("No ignored quests. Use the x button on a quest row to ignore it.")
+    else
+        win.summary:SetText(("%d quests, %d not on every eligible member.   %s"):format(view.total or 0, view.withGaps or 0, scroll))
+        win.empty:SetText("Nothing to share: every eligible member has these quests.")
+    end
+    win.ignoreToggle.label:SetText(view.ignoredMode and "Back to quests" or ("Ignored quests (%d)"):format(CountIgnored()))
+    for _, c in ipairs(win.checks) do c:SetShown(not view.ignoredMode) end
+    win.shareAll:SetShown(not view.ignoredMode)
     win.empty:SetShown(#flat == 0)
     win.shareAll.label:SetText(("Share all (%d)"):format(#view.shareable))
     win.shareAll:SetAlpha(#view.shareable > 0 and 1 or 0.4)
 end
 
-local function Rebuild()
+function Rebuild()
     if not win or not win:IsShown() then return end
     Build()
     Update()
@@ -318,6 +379,16 @@ local function Create()
     title:SetPoint("TOPLEFT", 12, -10)
     local close = UI.TextButton(f, "x", function() f:Hide() end, 24)
     close:SetPoint("TOPRIGHT", -6, -6)
+
+    f.ignoreToggle = UI.Button(f, 120, "Ignored quests", function()
+        view.ignoredMode = not view.ignoredMode
+        view.offset = 0
+        Rebuild()
+    end)
+    f.ignoreToggle:SetHeight(20)
+    f.ignoreToggle:SetPoint("TOPRIGHT", -34, -6)
+    f.ignoreToggle.label:SetWidth(112)
+    UI.Tooltip(f.ignoreToggle, "Ignored quests", "Quests you ignored are never shared automatically and aren't listed here. Click to see them and unignore them.")
 
     local c1 = UI.Check(f, 215, "Only quests someone is missing",
         function() return M.db.shareOnlyGaps end, function(v) M.db.shareOnlyGaps = v Rebuild() end,
@@ -383,10 +454,16 @@ local function Create()
             fs:SetPoint("LEFT", QUEST_W + (c - 1) * CELL_W, 0)
             row.cells[c] = fs
         end
-        local a = UI.Button(row, ACT_W - 4, "", ActionClick)
+        local ig = UI.Button(row, 22, "x", IgnoreClick)
+        ig:SetHeight(ROW_H - 2)
+        ig:SetPoint("RIGHT", 0, 0)
+        ig:Hide()
+        UI.Tooltip(ig, "Ignore this quest", "Never share it automatically and stop listing it. Undo it from \"Ignored quests\" at the top.")
+        row.ignore = ig
+        local a = UI.Button(row, ACT_W - 30, "", ActionClick)
         a:SetHeight(ROW_H - 2)
-        a:SetPoint("RIGHT", 0, 0)
-        a.label:SetWidth(ACT_W - 10)
+        a:SetPoint("RIGHT", -26, 0)
+        a.label:SetWidth(ACT_W - 36)
         a.label:SetWordWrap(false)
         a:Hide()
         row.action = a
@@ -425,17 +502,21 @@ local function Create()
     f:Hide()
 end
 
-function mod.OpenShareWindow()
+-- showIgnored: open on the list of ignored quests instead of the overview
+function mod.OpenShareWindow(showIgnored)
     if not M.enabled then return end
     if not win then Create() end
+    view.ignoredMode = showIgnored and true or false
+    view.offset = 0
     win:Show()
-    win:Raise()
+    if win.Raise then win:Raise() end
+    Rebuild()
 end
 
 function mod.ToggleShareWindow()
     if not M.enabled then MMT.Print("The Quest Tracker module is off.") return end
     if not win then Create() end
-    if win:IsShown() then win:Hide() else win:Show() end
+    if win:IsShown() then win:Hide() else view.ignoredMode = false; view.offset = 0; win:Show() end
 end
 
 ---------------------------------------------------------------------------
@@ -459,7 +540,7 @@ local function SyncStatus()
             else
                 for id, q in pairs(mine and mine.quests or {}) do
                     -- only what you could still share: not done, and the game allows it
-                    if q.state ~= 1 and StateOf(key, id, q.level) == "miss" then
+                    if q.state ~= 1 and not mod.IsIgnored(id) and StateOf(key, id, q.level) == "miss" then
                         if pushable[id] == nil then pushable[id] = mod.IsPushable(id) and true or false end
                         if pushable[id] then gapIDs[id] = true end
                     end
@@ -544,7 +625,7 @@ local function CheckSync()
     if fresh then MMT.Print("Quest sync: %s Type /mmtshare to see which.", table.concat(parts, " ")) end
 end
 -- give the joiners' quest data time to arrive first
-local CheckSyncSoon = MMT.Coalesce(CheckSync, 6)
+CheckSyncSoon = MMT.Coalesce(CheckSync, 6)
 
 M:Listen("QUESTS_CHANGED", RebuildSoon)
 M:Listen("QUESTS_CHANGED", CheckSyncSoon)

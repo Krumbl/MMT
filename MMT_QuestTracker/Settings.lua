@@ -199,6 +199,9 @@ M.Page = function(_, page)
     local gjs, sjs = Opt("shareOnJoin")
     R2:Check("Share your quests when someone joins", gjs, sjs,
         "When a member joins your group (or you join one), every quest in your log that can be shared is shared once, unless the new member is a team member whose quest log already has it. Needs \"Share new quests automatically\".")
+    local gjt, sjt = Opt("shareJoinTeamOnly")
+    R2:Check("...only for team members", gjt, sjt,
+        "Only share when the player who joins is on your MMT team. Players who aren't on the team trigger nothing. A push always reaches the whole group, so non-team players already in your group still get shared quests.")
     local gns, sns = Opt("announceNoShare")
     R2:Check("Announce if a quest can't be shared", gns, sns,
         "Posts \"[Quest] can't be shared.\" in party chat when you accept a quest that the game doesn't let you share.")
@@ -237,9 +240,9 @@ function M.Report(_, add)
         tostring(mod.OwnHash()), #(mod.ownOrder or {}),
         tostring(_G.ObjectiveTrackerFrame and _G.ObjectiveTrackerFrame:GetParent() and
             (_G.ObjectiveTrackerFrame:GetParent():GetName() or "hidden") or "n/a")))
-    add(("automation: acceptNPC=%s acceptShared=%s turnIn=%s skipTrivial=%s announce=%s autoShare=%s shareOnJoin=%s announceNoShare=%s abortTeam=%s announceStarter=%s"):format(
+    add(("automation: acceptNPC=%s acceptShared=%s turnIn=%s skipTrivial=%s announce=%s autoShare=%s shareOnJoin=%s shareJoinTeamOnly=%s announceNoShare=%s abortTeam=%s announceStarter=%s"):format(
         tostring(M.db.acceptNPC), tostring(M.db.acceptShared), tostring(M.db.turnIn), tostring(M.db.skipTrivial),
-        tostring(M.db.announce), tostring(M.db.autoShare), tostring(M.db.shareOnJoin), tostring(M.db.announceNoShare), tostring(M.db.abortTeam), tostring(M.db.announceStarter)))
+        tostring(M.db.announce), tostring(M.db.autoShare), tostring(M.db.shareOnJoin), tostring(M.db.shareJoinTeamOnly), tostring(M.db.announceNoShare), tostring(M.db.abortTeam), tostring(M.db.announceStarter)))
     local watchedN = 0
     for _ in pairs(mod.ownWatched or {}) do watchedN = watchedN + 1 end
     add(("tracker: onlyWatched=%s teamQuests=%s showMissing=%s objectiveReady=%s focusZone=%s tracked=%d"):format(

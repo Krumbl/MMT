@@ -34,6 +34,7 @@ local M = MMT.NewModule({
         announce        = true,   -- "[Quest] is ready for turn-in." in party chat
         autoShare       = true,   -- share newly accepted quests with the group
         shareOnJoin     = true,   -- share your quest log with members who join the group
+        shareJoinTeamOnly = false, -- ...but only when the one who joins is on your MMT team
         announceNoShare = true,   -- "[Quest] can't be shared." in party chat
         abortTeam       = true,   -- abandoning asks to abandon on the whole team
         announceStarter = true,   -- "Looted [Item] - it starts a quest!" in party chat

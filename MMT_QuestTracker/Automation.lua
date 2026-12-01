@@ -262,7 +262,9 @@ end)
 -- QuestLogPushQuest always goes to the whole group, so members who have a
 -- quest already just get the game's "already on that quest" notice; team
 -- members whose synced quest log has the quest are skipped. Pushes are
--- spaced out so the game doesn't drop them.
+-- spaced out so the game doesn't drop them. With "team members only" (option
+-- shareJoinTeamOnly) players who aren't on your MMT team trigger nothing;
+-- the push itself still reaches everybody in the group.
 ---------------------------------------------------------------------------
 local roster            -- [guid] = true: group members at the last look (nil until first look)
 local joinToken = 0     -- newest join pass wins
@@ -288,6 +290,12 @@ local function ShareOnJoin(only)
     MMT.Print("Sharing %d quest%s with new group members.", #list, #list == 1 and "" or "s")
 end
 
+-- a group unit that is on your MMT team (not a pickup player)
+local function IsTeamUnit(unit)
+    local _, _, key = MMT.SplitUnit(unit)
+    return key and MMT.Resolve(key) ~= nil
+end
+
 local armed = false     -- roster changes only count a few seconds after login (units load in gradually)
 
 local function CheckRoster()
@@ -302,7 +310,10 @@ local function CheckRoster()
         local guid = GuidOf(unit)
         if guid then
             now[guid] = true
-            if roster and not roster[guid] then joinNew[guid] = true added = true end
+            if roster and not roster[guid] and not (M.db.shareJoinTeamOnly and not IsTeamUnit(unit)) then
+                joinNew[guid] = true
+                added = true
+            end
         end
     end
     local first = roster == nil

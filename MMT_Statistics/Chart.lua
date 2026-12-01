@@ -288,11 +288,12 @@ function mod.CreateChart(parent, width, height)
         local most2 = 0
         for _, d in ipairs(days) do most2 = math.max(most2, (d.e or 0) + (d.s or 0)) end
         local k = 0
-        local labels, widest = {}, 0
+        local cols = {}   -- per day: x, total, its labels
         for i, d in ipairs(days) do
             local x = self.padL + (n > 1 and (i - 1) / (n - 1) or 0.5) * self.plotW
             x = math.max(self.padL + w / 2, math.min(self.padL + self.plotW - w / 2, x))
             local base = 0
+            local col = { i = i, x = x, total = (d.e or 0) + (d.s or 0), labels = {} }
             for _, part in ipairs({ { d.e or 0, 0.35, 0.85, 0.35, "+" }, { d.s or 0, 0.9, 0.35, 0.35, "-" } }) do
                 local v = part[1]
                 if v > 0 then
@@ -306,28 +307,55 @@ function mod.CreateChart(parent, width, height)
                     b:Show()
                     local t = BarLabel(k)
                     t:SetText(Amount(v, part[5]))
-                    t:ClearAllPoints()
-                    t:SetPoint("CENTER", b, "CENTER", 0, 0)
                     -- the measured width when the game gives one, else about 5.5 px
                     -- per character at size 9
                     local tw = tonumber(t:GetStringWidth()) or 0
                     if tw <= 0 or tw > 200 then tw = #t:GetText() * 5.5 end
-                    widest = math.max(widest, tw)
-                    labels[#labels + 1] = { t = t, i = i, h = h }
+                    col.labels[#col.labels + 1] = { t = t, w = tw, y = PAD_B + base + h / 2, h = h }
                     base = base + h
                 end
             end
+            col.top = PAD_B + base
+            if #col.labels > 0 then cols[#cols + 1] = col end
         end
-        -- a label may be wider than its bar (over the gaps beside it): every
-        -- step-th day gets its amounts, counted back from the newest day, so
-        -- neighbouring labels never overlap; bars too low for the text: tooltip
-        local spacing = self.plotW / math.max(1, n - 1)   -- between two day columns
-        local step = math.max(1, math.ceil((widest + 4) / math.max(1, spacing)))
-        for _, l in ipairs(labels) do
-            l.t:SetShown((n - l.i) % step == 0 and l.h >= 9)
+        -- the amounts: inside their bar when it is tall enough, else stacked just
+        -- above the column. A label may be wider than its bar; days are placed one
+        -- by one, the biggest first (newest first on a tie), and a day whose labels
+        -- would overlap one already shown keeps them for the tooltip
+        local LH = 11   -- line height of a label (font size 9)
+        table.sort(cols, function(a, b)
+            if a.total ~= b.total then return a.total > b.total end
+            return a.i > b.i
+        end)
+        local placed, shown = {}, 0
+        local function Free(r)
+            for _, o in ipairs(placed) do
+                if r.l < o.r and o.l < r.r and r.b < o.t and o.b < r.t then return false end
+            end
+            return true
+        end
+        for _, col in ipairs(cols) do
+            local rects, above = {}, col.top + 2
+            for _, l in ipairs(col.labels) do
+                local cy
+                if l.h >= LH then cy = l.y else cy = above + LH / 2 above = above + LH end
+                l.cy = cy
+                rects[#rects + 1] = { l = col.x - l.w / 2 - 2, r = col.x + l.w / 2 + 2, b = cy - LH / 2, t = cy + LH / 2 }
+            end
+            local fits = above <= PAD_B + self.plotH
+            for _, r in ipairs(rects) do if not Free(r) then fits = false break end end
+            for _, l in ipairs(col.labels) do
+                l.t:ClearAllPoints()
+                l.t:SetPoint("CENTER", self, "BOTTOMLEFT", col.x, l.cy)
+                l.t:SetShown(fits)
+            end
+            if fits then
+                for _, r in ipairs(rects) do placed[#placed + 1] = r end
+                shown = shown + 1
+            end
         end
         if mod.M and mod.M.Debug then
-            mod.M:Debug("gold chart labels: widest %.1f px, days %.1f px apart -> every %d. day", widest, spacing, step)
+            mod.M:Debug("gold chart labels: %d of %d days with amounts shown", shown, #cols)
         end
     end
 

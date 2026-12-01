@@ -3,7 +3,7 @@
 --     (moved here from Core > Automations; Shift skips it, see Core),
 --   * announce "[Quest] is ready for turn-in." in party chat,
 --   * share newly accepted quests with the group, or announce that a quest
---     can't be shared,
+--     can't be shared, and share the quest log with members who join later,
 --   * abandoning a quest asks whether to abandon it on the whole team,
 --   * announce looted items that start a quest in party chat.
 
@@ -175,15 +175,45 @@ local function IsPushable(questID)
     return false
 end
 
--- true if a group member may still need the quest: team members whose synced
--- quest log has it don't; everybody else (no data, not in the team) might
-local function SomeoneNeeds(questID)
+mod.IsPushable = IsPushable
+
+-- Pushes quests of your log to the group one after another (the game drops
+-- pushes that come too fast). stale() (optional) cancels the rest.
+local PUSH_GAP = 1.5
+function mod.PushQuests(list, stale)
+    for i, id in ipairs(list) do
+        C_Timer.After((i - 1) * PUSH_GAP, function()
+            if (stale and stale()) or not IsInGroup() or not LogIndex(id) or InCombatLockdown() then return end
+            if Select(id) and QuestLogPushQuest then
+                local ok, err = pcall(QuestLogPushQuest)
+                M:Debug("QuestLogPushQuest(%s) -> %s %s", tostring(id), tostring(ok), tostring(err or ""))
+            end
+        end)
+    end
+end
+
+local function GroupUnits()
     local n = GetNumGroupMembers() or 0
-    if n <= 1 then return false end
-    local prefix = IsInRaid() and "raid" or "party"
-    for i = 1, (IsInRaid() and n or n - 1) do
+    local units, raid = {}, IsInRaid()
+    local prefix = raid and "raid" or "party"
+    for i = 1, (raid and n or n - 1) do
         local unit = prefix .. i
-        if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+        if UnitExists(unit) and not UnitIsUnit(unit, "player") then units[#units + 1] = unit end
+    end
+    return units
+end
+
+local function GuidOf(unit)
+    local ok, guid = pcall(UnitGUID, unit)
+    if ok and type(guid) == "string" and not MMT.IsSecret(guid) then return guid end
+end
+
+-- true if a group member may still need the quest: team members whose synced
+-- quest log has it don't; everybody else (no data, not in the team) might.
+-- only = optional set of GUIDs: look at those members alone (new joiners)
+local function SomeoneNeeds(questID, only)
+    for _, unit in ipairs(GroupUnits()) do
+        if not only or only[GuidOf(unit) or ""] then
             local _, _, key = MMT.SplitUnit(unit)
             key = key and MMT.Resolve(key)
             local rec = key and mod.QuestsOf(key)
@@ -221,6 +251,89 @@ M:On("QUEST_ACCEPTED", function(a, b)
     local questID = (type(b) == "number" and b > 0) and b or a
     if type(questID) ~= "number" then return end
     C_Timer.After(1, function() ShareNew(questID) end) -- let the quest log and the team data settle
+end)
+
+---------------------------------------------------------------------------
+-- Share the quest log with members who join the group
+--
+-- Accepting a quest only shares it with the people in the group at that
+-- moment. When somebody joins (or you join a group), every quest in your log
+-- that can be shared and that a new member may still need is shared once.
+-- QuestLogPushQuest always goes to the whole group, so members who have a
+-- quest already just get the game's "already on that quest" notice; team
+-- members whose synced quest log has the quest are skipped. Pushes are
+-- spaced out so the game doesn't drop them.
+---------------------------------------------------------------------------
+local roster            -- [guid] = true: group members at the last look (nil until first look)
+local joinToken = 0     -- newest join pass wins
+local joinNew = {}      -- GUIDs that joined since the last pass ran
+
+local function ShareOnJoin(only)
+    if not (M.enabled and M.db.autoShare and M.db.shareOnJoin and IsInGroup()) then return end
+    local rec = mod.QuestsOf(MMT.PlayerFull())
+    if not rec then return end
+    local list = {}
+    for id, q in pairs(rec.quests) do
+        -- done quests have nothing left to do; quests from a group member just came from them
+        if q.state ~= 1 and not (sharedOffer[id] and GetTime() - sharedOffer[id] < 120)
+            and IsPushable(id) and SomeoneNeeds(id, only) then
+            list[#list + 1] = id
+        end
+    end
+    if #list == 0 then M:Debug("join: nothing to share") return end
+    table.sort(list)
+    M:Debug("join: sharing %d quest(s)", #list)
+    local token = joinToken
+    mod.PushQuests(list, function() return token ~= joinToken end)
+    MMT.Print("Sharing %d quest%s with new group members.", #list, #list == 1 and "" or "s")
+end
+
+local armed = false     -- roster changes only count a few seconds after login (units load in gradually)
+
+local function CheckRoster()
+    if not armed then return end
+    if not IsInGroup() then
+        roster = {}
+        wipe(joinNew)
+        return
+    end
+    local now, added = {}, false
+    for _, unit in ipairs(GroupUnits()) do
+        local guid = GuidOf(unit)
+        if guid then
+            now[guid] = true
+            if roster and not roster[guid] then joinNew[guid] = true added = true end
+        end
+    end
+    local first = roster == nil
+    roster = now
+    -- the first look (login or reload) only records who is there
+    if first or not added then return end
+    joinToken = joinToken + 1
+    local token = joinToken
+    -- let the joiners load in and their team quest data arrive first
+    C_Timer.After(5, function()
+        if token ~= joinToken then return end
+        local only = joinNew
+        joinNew = {}
+        ShareOnJoin(only)
+    end)
+end
+
+M:On("GROUP_ROSTER_UPDATE", CheckRoster)
+MMT.OnLogin(function() C_Timer.After(5, function() armed = true CheckRoster() end) end)
+
+-- a teammate asks you to share a quest (button in the sharing window)
+M:Listen("TEAM_MESSAGE", function(key, sender, text)
+    local id, target = text:match("^QTSH:(%d+):(.+)$")
+    if not id or not MMT.IsSelf(target) then return end
+    id = tonumber(id)
+    if not (M.enabled and IsInGroup() and LogIndex(id) and IsPushable(id)) then
+        M:Debug("QTSH %d from %s: can't share", id, MMT.Repr(key))
+        return
+    end
+    MMT.Print("%s asked you to share %s.", MMT.FullDisplay(key), mod.QuestLink(id))
+    mod.PushQuests({ id })
 end)
 
 ---------------------------------------------------------------------------

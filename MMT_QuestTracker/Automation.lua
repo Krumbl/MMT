@@ -398,6 +398,13 @@ local function CheckRoster()
 end
 
 M:On("GROUP_ROSTER_UPDATE", CheckRoster)
+-- switched off: the next look after switching on only records who is there
+function mod.OnDisableAutomation()
+    roster = nil
+    wipe(joinNew)
+    wipe(queued)
+    wipe(deferred)
+end
 MMT.OnLogin(function() C_Timer.After(5, function() armed = true CheckRoster() end) end)
 
 -- a teammate asks you to share a quest (button in the sharing window)
@@ -405,6 +412,8 @@ M:Listen("TEAM_MESSAGE", function(key, sender, text)
     local id, target = text:match("^QTSH:(%d+):(.+)$")
     if not id or not MMT.IsSelf(target) then return end
     id = tonumber(id)
+    if Recently("qtsh" .. id) then return end   -- (a request is answered once per 5 seconds)
+    Mark("qtsh" .. id)
     if not (M.enabled and IsInGroup() and LogIndex(id) and IsPushable(id)) then
         M:Debug("QTSH %d from %s: can't share", id, MMT.Repr(key))
         return

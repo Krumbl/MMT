@@ -125,6 +125,7 @@ function M.OnDisable()
     if mod.OnDisableTracker then mod.OnDisableTracker() end
     if mod.OnDisableQuestXP then mod.OnDisableQuestXP() end
     if mod.OnDisableShare then mod.OnDisableShare() end
+    if mod.OnDisableAutomation then mod.OnDisableAutomation() end
 end
 
 function M.OnProfileChanged()

@@ -75,7 +75,7 @@ local function Build()
     for _, key in ipairs(members) do
         local rec = mod.QuestsOf(key)
         for id, q in pairs(rec and rec.quests or {}) do
-            if not quests[id] then quests[id] = { id = id, title = q.title, level = q.level or 0, zone = q.zone or "" } end
+            if not quests[id] then quests[id] = { id = id, title = q.title, level = q.level or 0, zone = q.zone or "", state = q.state } end
         end
     end
     local items = {}
@@ -119,7 +119,7 @@ local function Build()
             flat[#flat + 1] = { zone = zone ~= "" and zone or "Other" }
         end
         flat[#flat + 1] = it
-        if it.mine and it.pushable then view.shareable[#view.shareable + 1] = it.info.id end
+        if it.mine and it.pushable and it.info.state ~= 1 then view.shareable[#view.shareable + 1] = it.info.id end
     end
     view.flat, view.total, view.withGaps = flat, total, withGaps
 end
@@ -267,7 +267,11 @@ local function Create()
         view.offset = view.offset - delta * 3
         Update()
     end)
-    f:SetScript("OnShow", Rebuild)
+    f.checks = {}
+    f:SetScript("OnShow", function()
+        for _, c in ipairs(f.checks) do c.Refresh() end   -- (UI.Check draws its state on Refresh only)
+        Rebuild()
+    end)
 
     local title = UI.Label(f, "Quest sharing", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -10)
@@ -278,14 +282,17 @@ local function Create()
         function() return M.db.shareOnlyGaps end, function(v) M.db.shareOnlyGaps = v Rebuild() end,
         "Hide quests that every eligible member already has or has completed.")
     c1:SetPoint("TOPLEFT", 12, -32)
+    f.checks[#f.checks + 1] = c1
     local c2 = UI.Check(f, 200, "Only quests I have",
         function() return M.db.shareOnlyMine end, function(v) M.db.shareOnlyMine = v Rebuild() end,
         "Only the quests in your own log, the ones you can share yourself.")
     c2:SetPoint("LEFT", c1, "RIGHT", 10, 0)
+    f.checks[#f.checks + 1] = c2
     local c3 = UI.Check(f, 200, "Offline members",
         function() return M.db.shareOffline end, function(v) M.db.shareOffline = v Rebuild() end,
         "Also show members who are offline, with their last known quest log.")
     c3:SetPoint("LEFT", c2, "RIGHT", 10, 0)
+    f.checks[#f.checks + 1] = c3
 
     -- member column headers
     f.head = {}
@@ -401,6 +408,7 @@ local warn, warnSig, dismissedSig
 local function SyncStatus()
     local mine = mod.QuestsOf(MMT.PlayerFull())
     local gapIDs, unsynced, names = {}, {}, {}
+    local pushable = {}
     for _, key in ipairs(MMT.SortedMembers()) do
         if not MMT.IsSelf(key) and InGroup(key) then
             local rec = mod.QuestsOf(key)
@@ -409,7 +417,11 @@ local function SyncStatus()
                 names[#names + 1] = key
             else
                 for id, q in pairs(mine and mine.quests or {}) do
-                    if StateOf(key, id, q.level) == "miss" then gapIDs[id] = true end
+                    -- only what you could still share: not done, and the game allows it
+                    if q.state ~= 1 and StateOf(key, id, q.level) == "miss" then
+                        if pushable[id] == nil then pushable[id] = mod.IsPushable(id) and true or false end
+                        if pushable[id] then gapIDs[id] = true end
+                    end
                 end
             end
         end
@@ -485,9 +497,10 @@ local function CheckSync()
         parts[#parts + 1] = ("No quest data from %s."):format(MMT.AndList(shown))
     end
     if not warn then CreateWarning() end
+    local fresh = not warn:IsShown()
     warn.text:SetText(table.concat(parts, " "))
     warn:Show()
-    MMT.Print("Quest sync: %s Type /mmtshare to see which.", table.concat(parts, " "))
+    if fresh then MMT.Print("Quest sync: %s Type /mmtshare to see which.", table.concat(parts, " ")) end
 end
 -- give the joiners' quest data time to arrive first
 local CheckSyncSoon = MMT.Coalesce(CheckSync, 6)

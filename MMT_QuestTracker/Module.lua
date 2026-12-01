@@ -24,7 +24,7 @@ local M = MMT.NewModule({
     description = "Team quest tracker (zone, quest, objective, progress per team member) and quest automation.",
     sync = true,   -- /mmt sync <module> and the Sync button share M.db with the team
     syncExclude = { "movedFromCore" },   -- internal migration flag stays on each client
-    positions = { "point", "sharePoint" },   -- also sent with the core profile sync
+    positions = { "point", "sharePoint", "warnPoint" },   -- also sent with the core profile sync
     defaults = {
         -- automation (the first five were in Core > Automations > Quests)
         acceptNPC       = true,
@@ -35,6 +35,7 @@ local M = MMT.NewModule({
         autoShare       = true,   -- share newly accepted quests with the group
         shareOnJoin     = true,   -- share your quest log with members who join the group
         shareJoinTeamOnly = true,  -- ...but only when the one who joins is on your MMT team (off: strangers too)
+        warnUnsynced    = true,   -- banner when team members in the group are missing quests or haven't synced
         announceNoShare = true,   -- "[Quest] can't be shared." in party chat
         abortTeam       = true,   -- abandoning asks to abandon on the whole team
         announceStarter = true,   -- "Looted [Item] - it starts a quest!" in party chat

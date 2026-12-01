@@ -377,15 +377,129 @@ local function Create()
     f:Hide()
 end
 
+function mod.OpenShareWindow()
+    if not M.enabled then return end
+    if not win then Create() end
+    win:Show()
+    win:Raise()
+end
+
 function mod.ToggleShareWindow()
     if not M.enabled then MMT.Print("The Quest Tracker module is off.") return end
     if not win then Create() end
     if win:IsShown() then win:Hide() else win:Show() end
 end
 
+---------------------------------------------------------------------------
+-- Warning banner: quests that aren't on every team member in your group, or
+-- team members in your group whose quest data hasn't arrived
+---------------------------------------------------------------------------
+local warn, warnSig, dismissedSig
+
+-- number of your quests a grouped team member is missing, the grouped team
+-- members without quest data, and a signature that changes with either
+local function SyncStatus()
+    local mine = mod.QuestsOf(MMT.PlayerFull())
+    local gapIDs, unsynced, names = {}, {}, {}
+    for _, key in ipairs(MMT.SortedMembers()) do
+        if not MMT.IsSelf(key) and InGroup(key) then
+            local rec = mod.QuestsOf(key)
+            if not rec then
+                unsynced[#unsynced + 1] = key
+                names[#names + 1] = key
+            else
+                for id, q in pairs(mine and mine.quests or {}) do
+                    if StateOf(key, id, q.level) == "miss" then gapIDs[id] = true end
+                end
+            end
+        end
+    end
+    local ids = {}
+    for id in pairs(gapIDs) do ids[#ids + 1] = id end
+    table.sort(ids)
+    table.sort(names)
+    return #ids, unsynced, table.concat(ids, ",") .. "|" .. table.concat(names, ",")
+end
+
+local function CreateWarning()
+    local w = CreateFrame("Frame", "MMTQuestSyncWarning", UIParent)
+    w:SetSize(380, 52)
+    w:SetFrameStrata("HIGH")
+    w:SetClampedToScreen(true)
+    w:SetMovable(true)
+    w:EnableMouse(true)
+    w:RegisterForDrag("LeftButton")
+    UI.Fill(w, 0.10, 0.07, 0.02, 0.95)
+    UI.Border(w, 1, 0.65, 0.15, 1)
+    w:SetScript("OnDragStart", w.StartMoving)
+    w:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint()
+        M.db.warnPoint = { point, relPoint, math.floor(x + 0.5), math.floor(y + 0.5) }
+    end)
+    w.text = UI.Label(w, "", "GameFontNormalSmall")
+    w.text:SetPoint("TOPLEFT", 8, -6)
+    w.text:SetPoint("BOTTOMRIGHT", -112, 6)
+    w.text:SetJustifyH("LEFT")
+    w.view = UI.Button(w, 60, "View", function()
+        dismissedSig = warnSig
+        mod.OpenShareWindow()
+        w:Hide()
+    end)
+    w.view:SetPoint("RIGHT", -28, 0)
+    w.close = UI.TextButton(w, "x", function()
+        dismissedSig = warnSig
+        w:Hide()
+    end, 22)
+    w.close:SetPoint("TOPRIGHT", -3, -3)
+    UI.Tooltip(w.close, "Dismiss", "Shown again when the missing quests or members change.")
+    local p = M.db.warnPoint or { "TOP", "TOP", 0, -120 }
+    w:ClearAllPoints()
+    w:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    w:Hide()
+    warn = w
+end
+
+local function CheckSync()
+    if not (M.enabled and M.db.warnUnsynced and IsInGroup()) then
+        if warn then warn:Hide() end
+        warnSig = nil
+        return
+    end
+    local gaps, unsynced, sig = SyncStatus()
+    if gaps == 0 and #unsynced == 0 then
+        if warn then warn:Hide() end
+        warnSig, dismissedSig = nil, nil
+        return
+    end
+    if sig == warnSig and (dismissedSig == sig or (warn and warn:IsShown())) then return end
+    warnSig = sig
+    if dismissedSig == sig or (win and win:IsShown()) then return end
+    local parts = {}
+    if gaps > 0 then
+        parts[#parts + 1] = ("%d quest%s not on every team member in your group."):format(gaps, gaps == 1 and " is" or "s are")
+    end
+    if #unsynced > 0 then
+        local shown = {}
+        for _, key in ipairs(unsynced) do shown[#shown + 1] = MMT.ShownName(key) end
+        parts[#parts + 1] = ("No quest data from %s."):format(MMT.AndList(shown))
+    end
+    if not warn then CreateWarning() end
+    warn.text:SetText(table.concat(parts, " "))
+    warn:Show()
+    MMT.Print("Quest sync: %s Type /mmtshare to see which.", table.concat(parts, " "))
+end
+-- give the joiners' quest data time to arrive first
+local CheckSyncSoon = MMT.Coalesce(CheckSync, 6)
+
 M:Listen("QUESTS_CHANGED", RebuildSoon)
+M:Listen("QUESTS_CHANGED", CheckSyncSoon)
+M:On("GROUP_ROSTER_UPDATE", CheckSyncSoon)
 M:On("GROUP_ROSTER_UPDATE", RebuildSoon)
-function mod.OnDisableShare() if win then win:Hide() end end
+function mod.OnDisableShare()
+    if win then win:Hide() end
+    if warn then warn:Hide() end
+end
 
 SLASH_MMTQSHARE1 = "/mmtshare"
 SlashCmdList.MMTQSHARE = function() mod.ToggleShareWindow() end

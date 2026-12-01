@@ -7,7 +7,8 @@
 --   cross      doesn't have it and is in your group, so it can be shared to them
 --   dash       doesn't have it but is not in your group (can't be pushed to them)
 --   done       already completed the quest
---   low        far below the quest's level, not counted as a gap
+--   low        too low a level for the quest, not counted as a gap
+--   n/a        the quest is for another class, not counted as a gap
 --
 -- The button at the end of a row shares the quest if it is in your log and
 -- the game lets you share it, or asks a teammate who has it to share it.
@@ -20,6 +21,9 @@ local UI = MMT.UI
 
 local ROWS, ROW_H = 16, 20
 local QUEST_W, CELL_W, ACT_W, MAXCOL = 250, 46, 100, 12
+local MIN_W = 600       -- the option checkboxes need this much room
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32,
+                    SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local LOW_GAP = 7   -- a member this many levels below the quest isn't counted as missing it
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
 local CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14:14|t"
@@ -36,6 +40,33 @@ local function LevelOf(key)
     local s = MMT.status and MMT.status[key]
     return s and s.level
 end
+
+local function ClassOf(key)
+    local m = MMT.db and MMT.db.team[key]
+    local s = MMT.status and MMT.status[key]
+    local class = (m and m.class) or (s and s.class)
+    if MMT.IsSelf(key) and not class then class = select(2, UnitClass("player")) end
+    return class
+end
+
+-- What the quest requires, from Questie's quest database when it is loaded:
+-- minimum level and a class bit mask (either may be nil = unknown / none).
+local reqCache = {}
+local function Requirements(id)
+    local r = reqCache[id]
+    if r then return r[1], r[2] end
+    local q = QuestieDB and QuestieDB.QueryQuestSingle
+    if not q then return nil, nil end
+    local okL, lvl = pcall(q, id, "requiredLevel")
+    local okC, cls = pcall(q, id, "requiredClasses")
+    lvl = okL and tonumber(lvl) or nil
+    cls = okC and tonumber(cls) or nil
+    if lvl == 0 then lvl = nil end
+    if cls == 0 then cls = nil end
+    if lvl or cls then reqCache[id] = { lvl or false, cls or false } end
+    return lvl, cls
+end
+wipe(reqCache)
 
 local function InGroup(key)
     return MMT.IsSelf(key) or MMT.UnitForMember(key) ~= nil
@@ -64,7 +95,18 @@ local function StateOf(key, id, questLevel)
     if MMT.IsSelf(key) then done = mod.FlaggedCompleted and mod.FlaggedCompleted(id) else done = mod.CompletedBy(key, id) end
     if done then return "done" end
     local lvl = LevelOf(key)
-    if lvl and lvl > 0 and (questLevel or 0) - lvl > LOW_GAP then return "low" end
+    local reqLevel, reqClasses = Requirements(id)
+    if reqClasses then
+        local bit = CLASS_BIT[ClassOf(key) or ""]
+        if bit and math.floor(reqClasses / bit) % 2 == 0 then return "nope" end
+    end
+    if lvl and lvl > 0 then
+        if reqLevel then
+            if lvl < reqLevel then return "low" end
+        elseif (questLevel or 0) - lvl > LOW_GAP then
+            return "low"
+        end
+    end
     return InGroup(key) and "miss" or "away"
 end
 
@@ -138,7 +180,7 @@ local function ClassColour(key)
 end
 
 local CELL_TEXT = {
-    has = CHECK, miss = CROSS, away = GREY .. "-|r", done = GREEN .. "done|r", low = GREY .. "low|r",
+    has = CHECK, miss = CROSS, away = GREY .. "-|r", done = GREEN .. "done|r", low = GREY .. "low|r", nope = GREY .. "n/a|r",
 }
 
 local function RowTooltip(row)
@@ -148,15 +190,14 @@ local function RowTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(("[%s] %s"):format(tostring(info.level), tostring(info.title)), 1, 0.82, 0)
     GameTooltip:AddLine(info.zone, 0.7, 0.7, 0.7)
-    local by = { has = {}, miss = {}, away = {}, done = {}, low = {} }
+    local by = { has = {}, miss = {}, away = {}, done = {}, low = {}, nope = {} }
     for i, key in ipairs(view.members) do table.insert(by[it.states[i]], MMT.ShownName(key)) end
     if #by.has > 0 then GameTooltip:AddLine("Has it: " .. MMT.AndList(by.has), 0.5, 1, 0.5, true) end
     if #by.miss > 0 then GameTooltip:AddLine("In your group, missing it: " .. MMT.AndList(by.miss), 1, 0.5, 0.5, true) end
     if #by.away > 0 then GameTooltip:AddLine("Missing it, not in your group: " .. MMT.AndList(by.away), 1, 0.7, 0.3, true) end
     if #by.done > 0 then GameTooltip:AddLine("Completed it: " .. MMT.AndList(by.done), 0.6, 0.6, 0.6, true) end
-    if #by.low > 0 then
-        GameTooltip:AddLine(("Too low a level (%d+ below): %s"):format(LOW_GAP + 1, MMT.AndList(by.low)), 0.6, 0.6, 0.6, true)
-    end
+    if #by.low > 0 then GameTooltip:AddLine("Too low a level for it: " .. MMT.AndList(by.low), 0.6, 0.6, 0.6, true) end
+    if #by.nope > 0 then GameTooltip:AddLine("Not available to their class: " .. MMT.AndList(by.nope), 0.6, 0.6, 0.6, true) end
     if it.mine and it.missing > 0 and not it.pushable then
         GameTooltip:AddLine("The game doesn't let you share this quest.", 1, 0.5, 0.5, true)
     end
@@ -181,7 +222,7 @@ end
 local function Update()
     if not win or not win:IsShown() then return end
     local n, flat = #view.members, view.flat
-    win:SetWidth(QUEST_W + n * CELL_W + ACT_W + 30)
+    win:SetWidth(math.max(MIN_W, QUEST_W + n * CELL_W + ACT_W + 30))
     local maxOffset = math.max(0, #flat - ROWS)
     if view.offset > maxOffset then view.offset = maxOffset end
     if view.offset < 0 then view.offset = 0 end
@@ -278,20 +319,20 @@ local function Create()
     local close = UI.TextButton(f, "x", function() f:Hide() end, 24)
     close:SetPoint("TOPRIGHT", -6, -6)
 
-    local c1 = UI.Check(f, 230, "Only quests someone is missing",
+    local c1 = UI.Check(f, 215, "Only quests someone is missing",
         function() return M.db.shareOnlyGaps end, function(v) M.db.shareOnlyGaps = v Rebuild() end,
         "Hide quests that every eligible member already has or has completed.")
     c1:SetPoint("TOPLEFT", 12, -32)
     f.checks[#f.checks + 1] = c1
-    local c2 = UI.Check(f, 200, "Only quests I have",
+    local c2 = UI.Check(f, 130, "Only quests I have",
         function() return M.db.shareOnlyMine end, function(v) M.db.shareOnlyMine = v Rebuild() end,
         "Only the quests in your own log, the ones you can share yourself.")
-    c2:SetPoint("LEFT", c1, "RIGHT", 10, 0)
+    c2:SetPoint("LEFT", c1, "RIGHT", 6, 0)
     f.checks[#f.checks + 1] = c2
-    local c3 = UI.Check(f, 200, "Offline members",
+    local c3 = UI.Check(f, 125, "Offline members",
         function() return M.db.shareOffline end, function(v) M.db.shareOffline = v Rebuild() end,
         "Also show members who are offline, with their last known quest log.")
-    c3:SetPoint("LEFT", c2, "RIGHT", 10, 0)
+    c3:SetPoint("LEFT", c2, "RIGHT", 6, 0)
     f.checks[#f.checks + 1] = c3
 
     -- member column headers

@@ -241,7 +241,8 @@ local function Trusted(key)
 end
 
 -- group members that may still need the quest (their GUID, or the unit when it
--- has none): members with a current synced log that has it don't; everybody
+-- has none): members who completed it, or whose current synced log has it,
+-- don't; everybody
 -- else (no data, old data, not in the team) might.
 -- only     = optional set of GUIDs: look at those members alone (new joiners)
 -- verified = only members whose current log shows they lack it
@@ -253,7 +254,10 @@ local function NeedingUnits(questID, only, verified)
             local _, _, key = MMT.SplitUnit(unit)
             key = key and MMT.Resolve(key)
             local trusted = Trusted(key)
-            if not (trusted and mod.QuestsOf(key).quests[questID]) and (trusted or not verified) then
+            -- a completed quest can't be taken again, and completion never
+            -- goes stale, so this holds even when their log data is old
+            local done = key and mod.CompletedBy(key, questID)
+            if not done and not (trusted and mod.QuestsOf(key).quests[questID]) and (trusted or not verified) then
                 out[#out + 1] = guid or unit
             end
         end

@@ -212,7 +212,7 @@ M.Page = function(_, page)
     R2:Check("Abandon quests on the whole team", gab, sab,
         "When you abandon a quest, you are asked: \"Do you want to abort this quest on your entire team?\". Yes makes every online team member abandon it too. Must be on for the other characters as well.")
     R2:Button("Open quest sharing overview", function() mod.ToggleShareWindow() end)
-    R2:Note("Shows which quests each team member has, is missing or completed (also /mmtshare).")
+    R2:Note("Shows which quests each team member has, is missing or completed (also /mmt share).")
     R2:Button("Ignored quests...", function() mod.OpenShareWindow(true) end)
     R2:Note("Quests you chose to ignore in the sharing overview are never shared automatically or listed there. Open this list to unignore them.")
     R2:Space(4)

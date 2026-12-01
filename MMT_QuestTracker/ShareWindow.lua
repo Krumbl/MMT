@@ -1,4 +1,4 @@
--- MMT Quest Tracker: the quest sharing overview (/mmtshare).
+-- MMT Quest Tracker: the quest sharing overview (/mmt share).
 --
 -- One row per quest that anybody in the team has, one column per team member
 -- (you first; online members, offline ones with stored data if wanted):
@@ -627,7 +627,7 @@ local function CheckSync()
     local fresh = not warn:IsShown()
     warn.text:SetText(table.concat(parts, " "))
     warn:Show()
-    if fresh then MMT.Print("Quest sync: %s Type /mmtshare to see which.", table.concat(parts, " ")) end
+    if fresh then MMT.Print("Quest sync: %s Type /mmt share to see which.", table.concat(parts, " ")) end
 end
 -- give the joiners' quest data time to arrive first
 CheckSyncSoon = MMT.Coalesce(CheckSync, 6)
@@ -640,6 +640,3 @@ function mod.OnDisableShare()
     if win then win:Hide() end
     if warn then warn:Hide() end
 end
-
-SLASH_MMTQSHARE1 = "/mmtshare"
-SlashCmdList.MMTQSHARE = function() mod.ToggleShareWindow() end

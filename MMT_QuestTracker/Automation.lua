@@ -178,19 +178,40 @@ end
 mod.IsPushable = IsPushable
 
 -- Pushes quests of your log to the group one after another (the game drops
--- pushes that come too fast). stale() (optional) cancels the rest.
+-- pushes that come too fast). stale() (optional) cancels a push that is due;
+-- onPush(id) (optional) runs when a quest was really pushed. A push that comes
+-- due in combat waits for the end of combat.
 local PUSH_GAP = 1.5
-function mod.PushQuests(list, stale)
-    for i, id in ipairs(list) do
-        C_Timer.After((i - 1) * PUSH_GAP, function()
-            if (stale and stale()) or not IsInGroup() or not LogIndex(id) or InCombatLockdown() then return end
-            if Select(id) and QuestLogPushQuest then
-                local ok, err = pcall(QuestLogPushQuest)
-                M:Debug("QuestLogPushQuest(%s) -> %s %s", tostring(id), tostring(ok), tostring(err or ""))
-            end
-        end)
+local deferred = {}
+
+local function PushOne(id, stale, onPush)
+    if (stale and stale()) or not IsInGroup() or not LogIndex(id) then return end
+    if InCombatLockdown() then
+        deferred[#deferred + 1] = { id = id, stale = stale, onPush = onPush }
+        return
+    end
+    if Select(id) and QuestLogPushQuest then
+        local ok, err = pcall(QuestLogPushQuest)
+        M:Debug("QuestLogPushQuest(%s) -> %s %s", tostring(id), tostring(ok), tostring(err or ""))
+        if ok and onPush then onPush(id) end
     end
 end
+
+function mod.PushQuests(list, stale, onPush)
+    for i, id in ipairs(list) do
+        C_Timer.After((i - 1) * PUSH_GAP, function() PushOne(id, stale, onPush) end)
+    end
+end
+
+M:On("PLAYER_REGEN_ENABLED", function()
+    if #deferred == 0 then return end
+    local list = deferred
+    deferred = {}
+    M:Debug("combat over: %d push(es) resume", #list)
+    for i, d in ipairs(list) do
+        C_Timer.After(1 + (i - 1) * PUSH_GAP, function() PushOne(d.id, d.stale, d.onPush) end)
+    end
+end)
 
 local function GroupUnits()
     local n = GetNumGroupMembers() or 0
@@ -208,19 +229,40 @@ local function GuidOf(unit)
     if ok and type(guid) == "string" and not MMT.IsSecret(guid) then return guid end
 end
 
--- true if a group member may still need the quest: team members whose synced
--- quest log has it don't; everybody else (no data, not in the team) might.
--- only = optional set of GUIDs: look at those members alone (new joiners)
-local function SomeoneNeeds(questID, only)
+-- A team member's synced quest log counts only while it is current: the
+-- member is online and the quest hash they advertise in their heartbeat is the
+-- one we hold. Otherwise the log may be old and we treat the member as unknown.
+local function Trusted(key)
+    local rec = key and mod.QuestsOf(key)
+    if not rec or not MMT.IsOnline(key) then return false end
+    local s = MMT.status and MMT.status[key]
+    local advertised = s and s.ext and tonumber(s.ext.qt)
+    return advertised ~= nil and advertised == rec.hash
+end
+
+-- group members that may still need the quest (their GUID, or the unit when it
+-- has none): members with a current synced log that has it don't; everybody
+-- else (no data, old data, not in the team) might.
+-- only     = optional set of GUIDs: look at those members alone (new joiners)
+-- verified = only members whose current log shows they lack it
+local function NeedingUnits(questID, only, verified)
+    local out = {}
     for _, unit in ipairs(GroupUnits()) do
-        if not only or only[GuidOf(unit) or ""] then
+        local guid = GuidOf(unit)
+        if not only or only[guid or ""] then
             local _, _, key = MMT.SplitUnit(unit)
             key = key and MMT.Resolve(key)
-            local rec = key and mod.QuestsOf(key)
-            if not (rec and rec.quests[questID]) then return true end
+            local trusted = Trusted(key)
+            if not (trusted and mod.QuestsOf(key).quests[questID]) and (trusted or not verified) then
+                out[#out + 1] = guid or unit
+            end
         end
     end
-    return false
+    return out
+end
+
+local function SomeoneNeeds(questID, only)
+    return #NeedingUnits(questID, only) > 0
 end
 
 local function ShareNew(questID)
@@ -270,24 +312,47 @@ local roster            -- [guid] = true: group members at the last look (nil un
 local joinToken = 0     -- newest join pass wins
 local joinNew = {}      -- GUIDs that joined since the last pass ran
 
-local function ShareOnJoin(only)
+local pushedTo = {}      -- [guid][questID] = time: quests already pushed since that player joined
+local queued = {}        -- [questID] = true: a join push is waiting for its turn
+local PUSHED_TTL = 1800  -- a player who rejoins within this time isn't pushed the same quest again
+local RETRY_AFTER = 30
+
+-- retry: look again later at those who joined and push only what their current
+-- log verifiably lacks (a push can be lost while they were still loading in)
+local function ShareOnJoin(only, retry)
     if not (M.enabled and M.db.autoShare and M.db.shareOnJoin and IsInGroup()) then return end
     local rec = mod.QuestsOf(MMT.PlayerFull())
     if not rec then return end
-    local list = {}
+    local now = GetTime()
+    local list, targets = {}, {}
     for id, q in pairs(rec.quests) do
         -- done quests have nothing left to do; quests from a group member just came from them
-        if q.state ~= 1 and not (sharedOffer[id] and GetTime() - sharedOffer[id] < 120)
-            and IsPushable(id) and SomeoneNeeds(id, only) then
-            list[#list + 1] = id
+        if q.state ~= 1 and not queued[id] and not (sharedOffer[id] and now - sharedOffer[id] < 120) then
+            local who = {}
+            for _, guid in ipairs(NeedingUnits(id, only, retry)) do
+                local at = pushedTo[guid] and pushedTo[guid][id]
+                if retry or not (at and now - at < PUSHED_TTL) then who[#who + 1] = guid end
+            end
+            if #who > 0 and IsPushable(id) then
+                list[#list + 1] = id
+                targets[id] = who
+                queued[id] = true
+            end
         end
     end
-    if #list == 0 then M:Debug("join: nothing to share") return end
+    if #list == 0 then M:Debug("join%s: nothing to share", retry and " retry" or "") return end
     table.sort(list)
-    M:Debug("join: sharing %d quest(s)", #list)
-    local token = joinToken
-    mod.PushQuests(list, function() return token ~= joinToken end)
-    MMT.Print("Sharing %d quest%s with new group members.", #list, #list == 1 and "" or "s")
+    M:Debug("join%s: sharing %d quest(s)", retry and " retry" or "", #list)
+    mod.PushQuests(list, nil, function(id)
+        queued[id] = nil
+        for _, guid in ipairs(targets[id] or {}) do
+            pushedTo[guid] = pushedTo[guid] or {}
+            pushedTo[guid][id] = GetTime()
+        end
+    end)
+    -- a push that never happens (left the group, quest gone) must not block the quest forever
+    C_Timer.After(#list * 1.5 + 120, function() for _, id in ipairs(list) do queued[id] = nil end end)
+    MMT.Print("%s %d quest%s with new group members.", retry and "Sharing again:" or "Sharing", #list, #list == 1 and "" or "s")
 end
 
 -- a group unit that is on your MMT team (not a pickup player)
@@ -328,6 +393,7 @@ local function CheckRoster()
         local only = joinNew
         joinNew = {}
         ShareOnJoin(only)
+        C_Timer.After(RETRY_AFTER, function() ShareOnJoin(only, true) end)
     end)
 end
 

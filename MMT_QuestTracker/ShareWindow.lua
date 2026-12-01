@@ -513,6 +513,11 @@ function mod.OpenShareWindow(showIgnored)
     Rebuild()
 end
 
+-- /mmt share (MMT's core slash command calls this)
+function MMT.OpenQuestShare(showIgnored)
+    if showIgnored then mod.OpenShareWindow(true) else mod.ToggleShareWindow() end
+end
+
 function mod.ToggleShareWindow()
     if not M.enabled then MMT.Print("The Quest Tracker module is off.") return end
     if not win then Create() end

@@ -553,6 +553,12 @@ SlashCmdList.MMT = function(msg)
         ns.NPCReplayToggle()
     elseif cmd == "trade" then
         ns.FillTrade(true)
+    elseif cmd == "share" then   -- the Quest Tracker module's quest sharing overview
+        if ns.OpenQuestShare then
+            ns.OpenQuestShare(arg:lower() == "ignored")
+        else
+            ns.Print("Quest sharing needs the MMT Quest Tracker module (/mmt modules).")
+        end
     elseif cmd == "sync" then
         if arg == "" then
             ns.SendProfileToTeam()
@@ -607,6 +613,9 @@ SlashCmdList.MMT = function(msg)
         ns.Print("/mmt record - record a talk with an NPC (NPC Replay); the team replays it")
         ns.Print("/mmt flights - the learned flight times, to copy (for the times that come with MMT)")
         ns.Print("/mmt trade - (re)fill the open trade window for the partner's roles")
+        if ns.OpenQuestShare then
+            ns.Print("/mmt share - show/hide the quest sharing overview (Quest Tracker): which quests each member has, is missing or completed; /mmt share ignored - the ignored quests")
+        end
         ns.Print("/mmt sync - send the core settings of the active profile to your team (no module settings)")
         local names = {}
         for _, m in ipairs(ns.SyncableModules()) do names[#names + 1] = m.name:lower() end

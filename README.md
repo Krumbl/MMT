@@ -461,7 +461,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   "Automatically pass on loot rolls" (off by default): with Group Loot or Need before
   Greed every character passes on its rolls, except the group leader or, if chosen, the
   FTL leader (the character you play), who rolls as usual.
-  "Enable 'Pass on Loot' while in a group" (off by default): switches on the game's Pass
+  "Enable 'Pass on Loot' while in a group" (on by default): switches on the game's Pass
   on Loot for every character in a group except that same leader; it is switched off
   again when the character leaves the group or becomes the leader (only if MMT set it).
   "Do not 'Pass on Loot' with outsider in group" (on): while a player outside the team is

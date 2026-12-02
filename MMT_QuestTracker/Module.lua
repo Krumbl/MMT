@@ -24,7 +24,7 @@ local M = MMT.NewModule({
     description = "Team quest tracker (zone, quest, objective, progress per team member) and quest automation.",
     sync = true,   -- /mmt sync <module> and the Sync button share M.db with the team
     syncExclude = { "movedFromCore" },   -- internal migration flag stays on each client
-    positions = { "point" },   -- also sent with the core profile sync
+    positions = { "point", "sharePoint", "warnPoint" },   -- also sent with the core profile sync
     defaults = {
         -- automation (the first five were in Core > Automations > Quests)
         acceptNPC       = true,
@@ -33,9 +33,15 @@ local M = MMT.NewModule({
         skipTrivial     = true,
         announce        = true,   -- "[Quest] is ready for turn-in." in party chat
         autoShare       = true,   -- share newly accepted quests with the group
+        shareOnJoin     = false,  -- share quests when the group forms or changes (the team picks one sharer per quest)
+        shareJoinTeamOnly = true,  -- ...but only when the one who joins is on your MMT team (off: strangers too)
+        warnUnsynced    = false,  -- banner (on the leader) when team members in the group are missing quests or haven't synced
         announceNoShare = true,   -- "[Quest] can't be shared." in party chat
         abortTeam       = true,   -- abandoning asks to abandon on the whole team
         announceStarter = true,   -- "Looted [Item] - it starts a quest!" in party chat
+        shareOnlyGaps   = true,   -- sharing window: only quests someone is missing
+        shareOnlyMine   = false,  -- sharing window: only quests in your own log
+        shareOffline    = false,  -- sharing window: offline members too
         markRewards     = true,   -- coin on the best-selling reward, arrow on upgrades
 
         -- completed quest XP (QuestXP.lua; shown while its Info window piece is on)
@@ -119,6 +125,8 @@ end
 function M.OnDisable()
     if mod.OnDisableTracker then mod.OnDisableTracker() end
     if mod.OnDisableQuestXP then mod.OnDisableQuestXP() end
+    if mod.OnDisableShare then mod.OnDisableShare() end
+    if mod.OnDisableAutomation then mod.OnDisableAutomation() end
 end
 
 function M.OnProfileChanged()

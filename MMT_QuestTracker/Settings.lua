@@ -198,12 +198,25 @@ M.Page = function(_, page)
     local gas, sas = Opt("autoShare")
     R2:Check("Share new quests automatically", gas, sas,
         "When you accept a quest, it is shared with your group. Quests you got shared by a group member, or that every team member already has, aren't shared again.")
+    local gjs, sjs = Opt("shareOnJoin")
+    R2:Check("Share quests when the group changes", gjs, sjs,
+        "When the group forms or someone joins, the team compares quest logs 5 seconds after the last change: every quest that a member lacks (and hasn't completed) and someone can share is offered once, by one character - the FTL leader if it has the quest, else the group leader, else the first in team order. Needs \"Share new quests automatically\" and should be on for every team character.")
+    local gjt, sjt = Opt("shareJoinTeamOnly")
+    R2:Check("...only for team members", gjt, sjt,
+        "Only team members count. Off: players who aren't on the team count as lacking every quest, so every quest someone can share is offered. A push always reaches the whole group.")
+    local gwu, swu = Opt("warnUnsynced")
+    R2:Check("Warn when quests aren't synced", gwu, swu,
+        "On the leader's client only: shows a warning, with a View button for the sharing window, when team members in your group are missing quests the leader has or haven't sent their quest data.")
     local gns, sns = Opt("announceNoShare")
     R2:Check("Announce if a quest can't be shared", gns, sns,
         "Posts \"[Quest] can't be shared.\" in party chat when you accept a quest that the game doesn't let you share.")
     local gab, sab = Opt("abortTeam")
     R2:Check("Abandon quests on the whole team", gab, sab,
         "When you abandon a quest, you are asked: \"Do you want to abort this quest on your entire team?\". Yes makes every online team member abandon it too. Must be on for the other characters as well.")
+    R2:Button("Open quest sharing overview", function() mod.ToggleShareWindow() end)
+    R2:Note("Shows which quests each team member has, is missing or completed (also /mmt share).")
+    R2:Button("Ignored quests...", function() mod.OpenShareWindow(true) end)
+    R2:Note("Quests you chose to ignore in the sharing overview are never shared automatically or listed there. Open this list to unignore them.")
     R2:Space(4)
     R2:Note("Sharing and team abandon need MMT with this module on every client.")
 
@@ -234,9 +247,9 @@ function M.Report(_, add)
         tostring(mod.OwnHash()), #(mod.ownOrder or {}),
         tostring(_G.ObjectiveTrackerFrame and _G.ObjectiveTrackerFrame:GetParent() and
             (_G.ObjectiveTrackerFrame:GetParent():GetName() or "hidden") or "n/a")))
-    add(("automation: acceptNPC=%s acceptShared=%s turnIn=%s skipTrivial=%s announce=%s autoShare=%s announceNoShare=%s abortTeam=%s announceStarter=%s"):format(
+    add(("automation: acceptNPC=%s acceptShared=%s turnIn=%s skipTrivial=%s announce=%s autoShare=%s shareOnJoin=%s shareJoinTeamOnly=%s warnUnsynced=%s announceNoShare=%s abortTeam=%s announceStarter=%s"):format(
         tostring(M.db.acceptNPC), tostring(M.db.acceptShared), tostring(M.db.turnIn), tostring(M.db.skipTrivial),
-        tostring(M.db.announce), tostring(M.db.autoShare), tostring(M.db.announceNoShare), tostring(M.db.abortTeam), tostring(M.db.announceStarter)))
+        tostring(M.db.announce), tostring(M.db.autoShare), tostring(M.db.shareOnJoin), tostring(M.db.shareJoinTeamOnly), tostring(M.db.warnUnsynced), tostring(M.db.announceNoShare), tostring(M.db.abortTeam), tostring(M.db.announceStarter)))
     local watchedN = 0
     for _ in pairs(mod.ownWatched or {}) do watchedN = watchedN + 1 end
     add(("tracker: onlyWatched=%s teamQuests=%s showMissing=%s objectiveReady=%s focusZone=%s tracked=%d"):format(

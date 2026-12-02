@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.6: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.7: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -553,6 +553,14 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   [Item] - it starts a quest!", on by default), and abandon a quest on the whole team (asks first:
   "Do you want to abort this quest on your entire team?"). The quest settings of
   Core > Automations are copied over once.
+  "Share quests when the group changes" (off): 5 seconds after the group forms or someone
+  joins (and nothing changed since), every team client sends its quest list with a
+  shareable flag; each quest that someone can share and a member lacks (completed counts
+  as having it) is offered once, by one character: the FTL leader if it has the quest, else
+  the group leader, else the first in team order. One chat line, on the leader. "...only for
+  team members" (on): players who aren't on the team don't count. Quest sharing overview
+  (`/mmt share`): who has, is missing or has completed each quest, with Share / Ask buttons;
+  "Warn when quests aren't synced" (off) shows a banner on the leader's client.
   Quest XP available (Info window piece "Quest XP available", "QXP 20%", on by default;
   switched on and off on the Info Window page): the XP of the quests ready to turn in,
   shaded like rested XP but in its own colour (default gold; colour and opacity in the

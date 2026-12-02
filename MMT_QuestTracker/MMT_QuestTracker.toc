@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: MMT - Quest Tracker
 ## Notes: MMT module: team quest tracker (zone > quest > objective > progress of every team member) and quest automation (accept, turn in, share, abandon on the whole team).
-## Version: 1.4.4
+## Version: 1.4.5
 ## Author: bnetworking
 ## X-Repository: https://github.com/bnetworking/MMT
 ## X-License: GPL-3.0
@@ -15,6 +15,7 @@ Module.lua
 Data.lua
 QuestXP.lua
 Automation.lua
+ShareWindow.lua
 Rewards.lua
 Arrange.lua
 Tracker.lua

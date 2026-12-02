@@ -21,6 +21,9 @@
     <Binding name="MMT_FOLLOW_TRAIN" category="BINDING_CATEGORY_MMT">
         MMT_FollowTrain()
     </Binding>
+    <Binding name="MMT_DISBAND" category="BINDING_CATEGORY_MMT">
+        MMT_LeaveOrDisband()
+    </Binding>
     <Binding name="MMT_MOUNT_RANDOM" category="BINDING_CATEGORY_MMT">
         MMT_MountTeamRandom()
     </Binding>

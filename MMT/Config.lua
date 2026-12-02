@@ -578,6 +578,8 @@ SlashCmdList.MMT = function(msg)
         ns.ToggleConfig("modules")
     elseif cmd == "help" then
         ns.ToggleConfig("help")
+    elseif cmd == "disband" or cmd == "leave" then
+        ns.LeaveOrDisband()
     elseif cmd == "leader" or cmd == "ftl" then
         if not ns.db.ftl.enabled then ns.Print("FTL is switched off (/mmt > FTL).") return end
         if arg == "" then
@@ -618,6 +620,7 @@ SlashCmdList.MMT = function(msg)
         ns.Print("/mmt help - debug tools and guides for writing modules")
         ns.Print("/mmt debug - debug tools (on, off, dump, log, clear, chat, name <text>)")
         ns.Print("/mmt leader [name] - make this character (or <name>) the FTL leader")
+        ns.Print("/mmt disband - leave the group (on the leader: the whole team leaves)")
         if ns.jambaCommand then ns.Print("/jamba-team iammaster all - same as /mmt leader (Jamba isn't loaded)") end
         ns.Print("/mmt scale <percent> - size of the settings window (e.g. 130)")
         ns.Print("/mmt reset - reset the active profile")

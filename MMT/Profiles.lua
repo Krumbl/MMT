@@ -79,6 +79,8 @@ ns.defaults = {
         crown      = true,      -- crown in front of the leader in the Info window
         crownSide  = "LEFT",    -- LEFT of the name | RIGHT of it
         announce   = true,      -- chat line when the leader changes
+        promote    = false,     -- the leader also becomes the group leader
+        followMode = "TRAIN",   -- team follow key: TRAIN (in a line) | LEADER (everyone follows the leader)
         macros = {
             { name = "FTL Follow", body = "/follow {FTL}\n/focus {FTL}" },
             { name = "FTL Assist", body = "/assist {FTL}\n/focus {FTL}" },
@@ -152,6 +154,7 @@ ns.defaults = {
     exclusions = {},
     merchant = { sellGrey = true, repair = true, guildRepair = false, report = true, tellLeader = true, moneyFormat = "text",
                  sellRole = "", neverRole = "",          -- sell list / never-sell list (role names)
+                 altSell = true,                          -- Alt + selling an item by hand: the team sells the same item
                  buy = false, buyList = {} },            -- buy list: { itemID, name, count, chars = { teamKey, ... } or nil = every character }
     mail     = { enabled = true, goldTo = "", keepGold = 100 },     -- mailbox button: role items to the team, gold above keepGold
     gbank    = { enabled = true, role = "", tab = 1, gold = false, keepGold = 100 },   -- guild bank button

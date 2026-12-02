@@ -15,6 +15,7 @@ local BATCH, INTERVAL, MAX_PASSES, PASS_WAIT = 2, 0.2, 6, 1
 
 local merchantOpen = false
 local ticker
+local ownSale = false   -- MMT itself is selling (UseContainerItem): no team sale for it
 
 local function SellPrice(info)
     local price = select(11, ns.ItemInfo(info.hyperlink or info.itemID))
@@ -160,7 +161,9 @@ local function SellGrey()
             index = index + 1
             local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
             if info and info.itemID == item.itemID and not info.isLocked then
+                ownSale = true
                 C_Container.UseContainerItem(item.bag, item.slot)
+                ownSale = false
             end
         end
     end
@@ -310,6 +313,60 @@ ns.On("MERCHANT_SHOW", function()
     lastBuyback = n .. "|" .. tostring(link)
 end)
 ns.On("MERCHANT_UPDATE", function() if merchantOpen then CheckBuyback() end end)
+
+---------------------------------------------------------------------------
+-- Alt + selling an item by hand (option merchant.altSell, #47): the team
+-- sells the same item too - every team character with a vendor open sells all
+-- its stacks of it (VSELL:<itemID>; never Never Sell List items).
+---------------------------------------------------------------------------
+local teamSelling = {}   -- [itemID] = true while a team sale of it runs here
+local function SellAllOf(itemID, from)
+    if teamSelling[itemID] or not merchantOpen then return end
+    if ns.ExcludedItem(itemID, "sell") then return end
+    local list = {}
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID == itemID and not info.isLocked and SellPrice(info) > 0 then
+                list[#list + 1] = { bag = bag, slot = slot, count = info.stackCount or 1, value = SellPrice(info) * (info.stackCount or 1) }
+            end
+        end
+    end
+    if #list == 0 then return end
+    ns.Debug("Vendor: selling %d stack(s) of item %d (Alt + sell on %s)", #list, itemID, ns.Repr(from))
+    teamSelling[itemID] = true
+    local i, n, v = 1, 0, 0
+    C_Timer.NewTicker(INTERVAL, function(self)
+        for _ = 1, BATCH do
+            local item = list[i]
+            if not item or not merchantOpen then
+                self:Cancel()
+                teamSelling[itemID] = nil
+                Report(n, v)
+                return
+            end
+            i = i + 1
+            local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
+            if info and info.itemID == itemID and not info.isLocked then
+                ownSale = true
+                C_Container.UseContainerItem(item.bag, item.slot)
+                ownSale = false
+                n, v = n + item.count, v + item.value
+            end
+        end
+    end)
+end
+hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
+    if ownSale or not merchantOpen or not IsAltKeyDown() then return end
+    if not (ns.ready and ns.db.merchant.altSell ~= false) then return end
+    local id = C_Container.GetContainerItemID(bag, slot)
+    if not id or ns.IsSecret(id) then return end
+    if ns.SendToTeam then ns.SendToTeam("VSELL:" .. id, true, "ALERT") end
+end)
+ns.Listen("TEAM_MESSAGE", function(key, sender, text)
+    local id = tonumber(text:match("^VSELL:(%d+)$"))
+    if id and ns.db.merchant.altSell ~= false then SellAllOf(id, key) end
+end)
 
 -- the leader's client: notes from the team (NOTE:SELL and NOTE:REPAIR), one line
 -- per character: when both arrived, else 4 seconds after the first

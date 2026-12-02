@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.5: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.6: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -229,7 +229,11 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the FTL page) lines the team up in team order: the first character (the FTL leader, else
   the one pressing the key) leads, everybody else follows the character before it.
   The game only starts following on a key press on that client, so broadcast the key to
-  every window.
+  every window. "Follow key" on the FTL page switches it to "Everyone follows the leader"
+  (every character follows the leader directly).
+  "The leader is also the group leader" (off): when the leader changes, the group leader
+  hands the group lead to it. "Leave group / disband" (key binding, `/mmt disband`): on the
+  leader the whole team leaves the group, on any other character only that one.
   Sending the macros to the team: characters on the same account with the same profile
   already have them; for other accounts use Profiles > Sync to team (`/mmt sync`). Each
   character still needs the macros on an action bar once.
@@ -609,6 +613,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   - Sell list / never-sell list: roles from the Roles page (items and rules: item,
     quality, Bind on Equip, item group). Items of the sell list are sold too; the
     never-sell list wins, greys included.
+  - Alt + sell (on): hold Alt while selling an item by hand and every team character with a
+    vendor open sells all its stacks of the same item (not Never Sell List items).
   - Never Sell (button in the Vendor tile's headline): a side window to drop items that
     are never sold, whatever role, rule or grey setting includes them. An item of it
     sold by hand (or by another addon) is bought back from the vendor right away, with

@@ -194,6 +194,7 @@ function ns.SetFTLLeader(key, fromTeam, when)
         ns.Print("FTL: the macros change to %s when combat ends.", ns.FullDisplay(key))
     end
     if not fromTeam then Send(("FTL:%d:%s"):format(when, key)) end
+    if ns.FTLPromote then ns.FTLPromote(key) end
     ns.Fire("FTL_LEADER", key)
     ns.Fire("STATUS_CHANGED")
 end
@@ -347,13 +348,18 @@ function MMT_FollowTrain()
     for _, key in ipairs(order) do names[#names + 1] = ns.ShownName(key) end
     local line = table.concat(names, " > ")
     if ns.NormKey(head) == ns.NormKey(me) then
+        if ns.db.ftl.followMode == "LEADER" then
+            ns.Print("Follow: everyone follows you.")
+            return
+        end
         ns.Print("Follow-Train: you lead (%s).", line)
         ns.Debug("follow train: leading %s", line)
         return
     end
     local prev
+    local toLeader = ns.db.ftl.followMode == "LEADER"   -- everyone follows the leader (#45)
     for i, key in ipairs(order) do
-        if ns.IsSelf(key) then prev = order[i - 1] break end
+        if ns.IsSelf(key) then prev = toLeader and (i > 1 and head or nil) or order[i - 1] break end
     end
     if not prev then
         ns.Print("Follow-Train: this character isn't in the group with the train.")
@@ -364,4 +370,70 @@ function MMT_FollowTrain()
     ns.Debug("follow train: %s follows %s (%s) -> %s %s", ns.Repr(me), ns.Repr(prev), tostring(unit), tostring(ok), tostring(err or ""))
     if not ok then ns.Print("Follow-Train: couldn't follow %s.", ns.ShownName(prev)) end
 end
-BINDING_NAME_MMT_FOLLOW_TRAIN = "Create a Follow-Train"
+BINDING_NAME_MMT_FOLLOW_TRAIN = "Team follow (Follow-Train or everyone follows the leader)"
+
+---------------------------------------------------------------------------
+-- The FTL leader is also the group leader (option ftl.promote, #45): only the
+-- group leader can hand on the lead, so the client that is group leader now
+-- promotes the new FTL leader when it is in the group.
+---------------------------------------------------------------------------
+local function GroupLeaderHere()
+    return UnitIsGroupLeader and ns.Safe(UnitIsGroupLeader, "player") and true or false
+end
+function ns.FTLPromote(key)
+    if not (ns.db.ftl.promote and IsInGroup() and GroupLeaderHere()) or ns.IsSelf(key) then return end
+    local unit = ns.UnitForMember and ns.UnitForMember(key)
+    if not unit then return end
+    local promote = PromoteToLeader or (C_PartyInfo and C_PartyInfo.SetLeader)
+    if not promote then return end
+    local ok, err = pcall(promote, unit)
+    ns.Debug("FTL: group lead to %s (%s) -> %s %s", ns.Repr(key), unit, tostring(ok), tostring(err or ""))
+end
+-- a leader set before joining / while someone else led the group: hand it on now
+ns.On("PARTY_LEADER_CHANGED", function()
+    local key = ns.FTLLeader()
+    if key and ns.db and ns.db.ftl.enabled then C_Timer.After(1, function() ns.FTLPromote(key) end) end
+end)
+ns.On("GROUP_JOINED", function()
+    local key = ns.FTLLeader()
+    if key and ns.db and ns.db.ftl.enabled then C_Timer.After(2, function() ns.FTLPromote(key) end) end
+end)
+
+---------------------------------------------------------------------------
+-- Leave group / disband the team (key binding, /mmt disband, #45): on the
+-- leader (FTL leader, else group leader) the whole team leaves the group;
+-- on any other character only that character leaves.
+---------------------------------------------------------------------------
+local function LeaveGroup()
+    if not IsInGroup() then return end
+    local leave = (C_PartyInfo and C_PartyInfo.LeaveParty) or LeaveParty
+    if leave then pcall(leave) end
+end
+function ns.LeaveOrDisband()
+    if not (ns.ready and ns.db) then return end
+    if not IsInGroup() then ns.Print("Not in a group.") return end
+    local me = ns.PlayerFull()
+    local leader = ns.FTLLeader()
+    local lead
+    if leader and (ns.IsSelf(leader) or (ns.UnitForMember and ns.UnitForMember(leader))) then
+        lead = ns.IsSelf(leader)
+    else
+        lead = GroupLeaderHere()
+    end
+    if lead then
+        ns.Print("Disbanding the team: every team character leaves the group.")
+        if ns.SendToTeam then ns.SendToTeam("DISB", true, "ALERT") end
+        C_Timer.After(0.5, LeaveGroup)   -- the message goes out first
+    else
+        ns.Debug("leave group: %s leaves", ns.Repr(me))
+        LeaveGroup()
+    end
+end
+ns.Listen("TEAM_MESSAGE", function(key, sender, text)
+    if text == "DISB" then
+        ns.Debug("leave group: %s disbands the team", ns.Repr(key))
+        LeaveGroup()
+    end
+end)
+function MMT_LeaveOrDisband() ns.LeaveOrDisband() end
+BINDING_NAME_MMT_DISBAND = "Leave group (on the leader: the whole team)"

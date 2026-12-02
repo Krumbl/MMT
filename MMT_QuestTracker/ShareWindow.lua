@@ -630,8 +630,18 @@ local function CheckSync()
     warn:Show()
     if fresh then MMT.Print("Quest sync: %s Type /mmt share to see which.", table.concat(parts, " ")) end
 end
--- give the joiners' quest data time to arrive first
-CheckSyncSoon = MMT.Coalesce(CheckSync, 6)
+-- Quest logs change on every client at slightly different moments (accepting,
+-- sharing, turning in, the team data on its way), so the check waits until no
+-- quest log in the team has changed for syncDelay seconds (10 by default):
+-- every change starts the wait again.
+local syncToken = 0
+CheckSyncSoon = function()
+    syncToken = syncToken + 1
+    local token = syncToken
+    C_Timer.After(tonumber(M.db.syncDelay) or 10, function()
+        if token == syncToken then CheckSync() end
+    end)
+end
 
 M:Listen("QUESTS_CHANGED", RebuildSoon)
 M:Listen("QUESTS_CHANGED", CheckSyncSoon)

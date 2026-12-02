@@ -207,6 +207,8 @@ M.Page = function(_, page)
     local gwu, swu = Opt("warnUnsynced")
     R2:Check("Warn when quests aren't synced", gwu, swu,
         "On the leader's client only: shows a warning, with a View button for the sharing window, when team members in your group are missing quests the leader has or haven't sent their quest data.")
+    local gsd, ssd = Opt("syncDelay")
+    R2:Slider("...check after (seconds)", 3, 30, 1, gsd, ssd, "%d")
     local gns, sns = Opt("announceNoShare")
     R2:Check("Announce if a quest can't be shared", gns, sns,
         "Posts \"[Quest] can't be shared.\" in party chat when you accept a quest that the game doesn't let you share.")

@@ -560,7 +560,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the group leader, else the first in team order. One chat line, on the leader. "...only for
   team members" (on): players who aren't on the team don't count. Quest sharing overview
   (`/mmt share`): who has, is missing or has completed each quest, with Share / Ask buttons;
-  "Warn when quests aren't synced" (off) shows a banner on the leader's client.
+  "Warn when quests aren't synced" (off) shows a banner on the leader's client, checked once
+  no quest log in the team has changed for 10 seconds (slider "...check after").
   Quest XP available (Info window piece "Quest XP available", "QXP 20%", on by default;
   switched on and off on the Info Window page): the XP of the quests ready to turn in,
   shaded like rested XP but in its own colour (default gold; colour and opacity in the

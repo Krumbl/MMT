@@ -36,6 +36,7 @@ local M = MMT.NewModule({
         shareOnJoin     = false,  -- share quests when the group forms or changes (the team picks one sharer per quest)
         shareJoinTeamOnly = true,  -- ...but only when the one who joins is on your MMT team (off: strangers too)
         warnUnsynced    = false,  -- banner (on the leader) when team members in the group are missing quests or haven't synced
+        syncDelay       = 10,     -- seconds without a quest log change before that check runs
         announceNoShare = true,   -- "[Quest] can't be shared." in party chat
         abortTeam       = true,   -- abandoning asks to abandon on the whole team
         announceStarter = true,   -- "Looted [Item] - it starts a quest!" in party chat

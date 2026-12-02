@@ -356,13 +356,55 @@ local function SellAllOf(itemID, from)
         end
     end)
 end
+local lastAlt = { t = -1, id = nil }   -- one team sale per click (both hooks below may see it)
+local function TellTeam(id)
+    if GetTime() - lastAlt.t < 0.5 and lastAlt.id == id then return end
+    lastAlt.t, lastAlt.id = GetTime(), id
+    if ns.SendToTeam then ns.SendToTeam("VSELL:" .. id, true, "ALERT") end
+end
+-- a bag addon that sells on Alt + right-click itself
 hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
     if ownSale or not merchantOpen or not IsAltKeyDown() then return end
     if not (ns.ready and ns.db.merchant.altSell ~= false) then return end
     local id = C_Container.GetContainerItemID(bag, slot)
     if not id or ns.IsSecret(id) then return end
-    if ns.SendToTeam then ns.SendToTeam("VSELL:" .. id, true, "ALERT") end
+    TellTeam(id)
 end)
+-- The game's bags (and most bag addons) treat a click with Alt held as a
+-- "modified click" (HandleModifiedItemClick) and don't sell: so MMT sells the
+-- clicked item itself on Alt + right-click, then tells the team.
+local function FindInBags(link)
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.hyperlink == link and not info.isLocked then return bag, slot end
+        end
+    end
+end
+if HandleModifiedItemClick then
+    hooksecurefunc("HandleModifiedItemClick", function(link, loc)
+        if not (merchantOpen and IsAltKeyDown()) or IsShiftKeyDown() or IsControlKeyDown() then return end
+        if GetMouseButtonClicked and GetMouseButtonClicked() ~= "RightButton" then return end
+        if not (ns.ready and ns.db.merchant.altSell ~= false) or type(link) ~= "string" then return end
+        local bag, slot
+        if type(loc) == "table" and loc.IsBagAndSlot and loc:IsBagAndSlot() then bag, slot = loc:GetBagAndSlot() end
+        if not bag then bag, slot = FindInBags(link) end
+        if not bag then return end
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if not info or info.isLocked or not info.itemID then return end
+        local id = info.itemID
+        if ns.ExcludedItem(id, "sell") then
+            ns.Print("%s is on the Never Sell List: not sold.", info.hyperlink or link)
+            return
+        end
+        if SellPrice(info) <= 0 then return end
+        ns.Debug("Vendor: Alt + right-click sells %s (bag %d slot %d)", tostring(info.hyperlink), bag, slot)
+        ownSale = true
+        C_Container.UseContainerItem(bag, slot)
+        ownSale = false
+        TellTeam(id)
+    end)
+end
 ns.Listen("TEAM_MESSAGE", function(key, sender, text)
     local id = tonumber(text:match("^VSELL:(%d+)$"))
     if id and ns.db.merchant.altSell ~= false then SellAllOf(id, key) end

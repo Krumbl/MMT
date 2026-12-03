@@ -599,6 +599,50 @@ function mod.AskAbandon(questID, title)
     end, "No")
 end
 
+-- Quest menu (right-click a quest in the tracker): the same entries as the
+-- game's own tracker menu.
+function mod.CanShare(questID) return IsInGroup() and IsPushable(questID) end
+
+function mod.ShareQuest(questID)
+    if not (Select(questID) and QuestLogPushQuest) then return end
+    local ok, err = pcall(QuestLogPushQuest)
+    M:Debug("share %s from tracker -> %s %s", tostring(questID), tostring(ok), tostring(err or ""))
+end
+
+function mod.IsQuestWatched(questID)
+    if C_QuestLog and C_QuestLog.GetQuestWatchType then return C_QuestLog.GetQuestWatchType(questID) ~= nil end
+    local index = LogIndex(questID)
+    if IsQuestWatched and index and index > 0 then return IsQuestWatched(index) and true or false end
+    return false
+end
+
+function mod.ToggleWatch(questID)
+    local watched = mod.IsQuestWatched(questID)
+    local ok, err = pcall(function()
+        if C_QuestLog and C_QuestLog.GetQuestWatchType then
+            if watched then C_QuestLog.RemoveQuestWatch(questID)
+            else C_QuestLog.AddQuestWatch(questID, Enum and Enum.QuestWatchType and Enum.QuestWatchType.Manual or nil) end
+            return
+        end
+        local index = LogIndex(questID)
+        if not index or index <= 0 then return end
+        if watched then
+            RemoveQuestWatch(index)
+        else
+            local max = MAX_WATCHABLE_QUESTS
+            if max and GetNumQuestWatches and GetNumQuestWatches() >= max then
+                UIErrorsFrame:AddMessage(QUEST_WATCH_TOO_MANY and QUEST_WATCH_TOO_MANY:format(max)
+                    or ("You can only track %d quests."):format(max), 1, 0.1, 0.1)
+                return
+            end
+            AddQuestWatch(index)
+        end
+        if QuestWatch_Update then QuestWatch_Update() end
+    end)
+    M:Debug("watch %s from tracker (was %s) -> %s %s", tostring(questID), tostring(watched), tostring(ok), tostring(err or ""))
+    mod.ScanSoon()
+end
+
 -- a teammate asks to abandon a quest
 local function AbandonHere(questID, key)
     local index = LogIndex(questID)

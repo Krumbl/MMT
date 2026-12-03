@@ -10,7 +10,8 @@
 --   [-] / [+] on the header        everything down to the zones / everything open
 --   Shift + drag                   move the window (unless locked)
 --   quest: click                   open it in the quest log
---   quest: Shift-click             link it in chat
+--   quest: Shift-click             as the game's tracker: chat input open = link it, else stop tracking
+--   quest: right-click             quest menu, as the game's tracker (open, stop tracking, share, abandon)
 --   quest: Shift-right-click       abandon it (asks first)
 --   zone:  Ctrl-click              collapse / expand all quests of that zone
 --   zone:  Ctrl-right-click        focus the zone (only its quests), again = all zones
@@ -482,7 +483,9 @@ function mod.BuildEntries()
         local q = own[id]
         if q and (not cfg.onlyWatched or mod.ownWatched[id]) then AddQuest(q, true) end
     end
-    if cfg.teamQuests and not cfg.onlyWatched then
+    -- quests you have but don't track stay out with onlyWatched; quests only
+    -- teammates have aren't in your log, so they still show
+    if cfg.teamQuests then
         local extra = {}
         for _, key in ipairs(members) do
             local rec = not MMT.IsSelf(key) and data[key]
@@ -674,10 +677,13 @@ local function RowTooltip(row)
         GameTooltip:AddLine(" ")
         if e.mine then
             GameTooltip:AddLine("Click: open in the quest log", 0.5, 0.5, 0.5)
-            GameTooltip:AddLine("Shift-click: link in chat", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine(mod.IsQuestWatched(e.questID) and "Shift-click: link in chat (chat open), else stop tracking"
+                or "Shift-click: link in chat (chat open), else track", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine("Right-click: quest menu", 0.5, 0.5, 0.5)
             GameTooltip:AddLine("Shift-right-click: abandon", 0.5, 0.5, 0.5)
         else
             GameTooltip:AddLine("Shift-click: link in chat", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine("Right-click: quest menu", 0.5, 0.5, 0.5)
         end
     elseif e.kind == "zone" then
         GameTooltip:SetText(e.text, 1, 0.82, 0)
@@ -694,6 +700,95 @@ local function RowTooltip(row)
     if not M.db.locked then GameTooltip:AddLine("Shift-drag to move, right-click for settings", 0.5, 0.5, 0.5)
     else GameTooltip:AddLine("Right-click for settings", 0.5, 0.5, 0.5) end
     GameTooltip:Show()
+end
+
+-- Right-click on a quest: the game tracker's own quest menu for tracked quests.
+-- Otherwise (not tracked, teammates' quests, or the game's menu failed) a menu
+-- with the same entries (title, open in the quest log, track / stop tracking,
+-- share, abandon) plus link in chat: the Menu API where the client has it,
+-- else UIDropDownMenu.
+local menuFrame
+
+-- The game's own menu: the quest tracker builds it in OnBlockHeaderClick from
+-- the block's quest ID. Its tracker sits in a hidden frame here, so the menu is
+-- opened through a stand-in whose context menu parent is our row (everything
+-- else reads through to the real tracker). Only for tracked quests: the game's
+-- menu always offers "Stop tracking".
+local function BlizzardClick(owner, id, button)
+    local tracker = rawget(_G, "QuestObjectiveTracker")
+    if not (tracker and type(tracker.OnBlockHeaderClick) == "function") then return false end
+    if not mod.IsQuestWatched(id) then return false end
+    if button == "RightButton" and not MenuUtil then return false end
+    local proxy = setmetatable({ GetContextMenuParent = function() return owner end }, { __index = tracker })
+    local ok, err = pcall(tracker.OnBlockHeaderClick, proxy, { id = id, questID = id }, button)
+    M:Debug("blizzard quest click %s %s -> %s %s", tostring(id), tostring(button), tostring(ok), tostring(err or ""))
+    return ok
+end
+local function ShowBlizzardMenu(owner, id) return BlizzardClick(owner, id, "RightButton") end
+
+-- Shift-click, as the game's tracker: with the chat input open the quest is
+-- linked there, otherwise it stops being tracked. Tracked quests go through the
+-- game's own click; a quest that isn't tracked is tracked instead, and a
+-- teammate's quest can only be linked.
+local function ShiftClick(owner, e)
+    local id = e.questID
+    if e.mine and BlizzardClick(owner, id, "LeftButton") then return end
+    local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if chat or not e.mine then
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(mod.QuestLink(id, e.title)) end
+        return
+    end
+    mod.ToggleWatch(id)
+end
+
+local function ShowQuestMenu(owner, e)
+    local id, title = e.questID, e.title
+    if e.mine and ShowBlizzardMenu(owner, id) then return end
+    local items = { { title = true, text = title or ("Quest " .. tostring(id)) } }
+    local function Add(text, func, disabled) items[#items + 1] = { text = text, func = func, disabled = disabled } end
+    if e.mine then
+        Add(_G.OBJECTIVES_VIEW_IN_QUESTLOG or "Open Quest Log", function() mod.OpenInQuestLog(id) end)
+        if mod.IsQuestWatched(id) then
+            Add(_G.OBJECTIVES_STOP_TRACKING or "Stop Tracking", function() mod.ToggleWatch(id) end)
+        else
+            Add(_G.TRACK_QUEST or "Track Quest", function() mod.ToggleWatch(id) end)
+        end
+        Add(_G.SHARE_QUEST or "Share Quest", function() mod.ShareQuest(id) end, not mod.CanShare(id))
+        Add(_G.ABANDON_QUEST or "Abandon Quest", function() mod.AskAbandon(id, title) end)
+    end
+    Add("Link in chat", function()
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(mod.QuestLink(id, title)) end
+    end)
+
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            for _, it in ipairs(items) do
+                if it.title then root:CreateTitle(it.text)
+                elseif it.divider then root:CreateDivider()
+                else
+                    local b = root:CreateButton(it.text, it.func)
+                    if it.disabled then b:SetEnabled(false) end
+                end
+            end
+        end)
+        return
+    end
+    if not (UIDropDownMenu_Initialize and ToggleDropDownMenu) then return end
+    menuFrame = menuFrame or CreateFrame("Frame", "MMTQuestTrackerMenu", UIParent, "UIDropDownMenuTemplate")
+    UIDropDownMenu_Initialize(menuFrame, function(_, level)
+        for _, it in ipairs(items) do
+            if it.divider then
+                if UIDropDownMenu_AddSeparator then UIDropDownMenu_AddSeparator(level) end
+            else
+                local info = UIDropDownMenu_CreateInfo()
+                info.text, info.notCheckable = it.text, true
+                info.isTitle, info.disabled = it.title, it.disabled
+                info.func = it.func
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end
+    end, "MENU")
+    ToggleDropDownMenu(1, nil, menuFrame, "cursor", 3, -3)
 end
 
 local function OnRowClick(self, button)
@@ -714,9 +809,12 @@ local function OnRowClick(self, button)
             if e.mine then mod.AskAbandon(e.questID, e.title) end
             return
         end
+        if button == "RightButton" and not ctrl then
+            ShowQuestMenu(self, e)
+            return
+        end
         if button == "LeftButton" and shift then
-            local link = mod.QuestLink(e.questID, e.title)
-            if ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+            ShiftClick(self, e)
             return
         end
         if button == "LeftButton" then

@@ -61,7 +61,7 @@ M.Page = function(_, page)
     local ct
     ct, L = Tile(T, 0, CY, TILE_W, PANEL_H + CY, "Content", "Interface\\Icons\\INV_Misc_Spyglass_02")
     local gw, sw = Opt("onlyWatched")
-    L:Check("Only quests you track", gw, sw, "Only quests marked for tracking in your quest log.")
+    L:Check("Only quests you track", gw, sw, "Of the quests in your quest log, only those marked for tracking. Quests only teammates have still show with \"Include quests only teammates have\".")
     local gtq, stq = Opt("teamQuests")
     L:Check("Include quests only teammates have", gtq, stq, "Quests your current character doesn't have, but someone in the team does.")
     local gm, sm = Opt("showMissing")
@@ -119,7 +119,7 @@ M.Page = function(_, page)
     local resetPos = UI.Button(rt, half, "Reset position", function() mod.ResetPosition() end)
     resetPos:SetPoint("LEFT", expand, "RIGHT", 8, 0)
     R:Space(UI.ROW + 6)
-    R:Note("In the tracker: Shift + drag moves it. Quest: click opens it in the quest log, Shift-click links it, Shift-right-click abandons it. Zone: Ctrl-click collapses its quests, Ctrl-right-click shows only that zone (again: all).")
+    R:Note("In the tracker: Shift + drag moves it. Quest: click opens it in the quest log, Shift-click links it with the chat input open, else stops tracking it (as in the game's tracker), right-click opens the quest menu (as in the game's tracker), Shift-right-click abandons it. Zone: Ctrl-click collapses its quests, Ctrl-right-click shows only that zone (again: all).")
 
     -------------------------------------------------------------------------
     -- Order: Zones (left), Quests (right) - Arrange.lua

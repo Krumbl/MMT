@@ -524,8 +524,13 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   - +/- at the start of a line: collapse / expand it; [-] / [+] on the header: collapse
     everything down to the zones / open everything.
   - Shift + drag: move the tracker (unless locked). Right-click: settings.
-  - Quest: click opens it in the quest log, Shift-click links it in chat,
-    Shift-right-click abandons it (asks first).
+  - Quest: click opens it in the quest log. Shift-click works as in the game's tracker:
+    with the chat input open it links the quest there, otherwise it stops tracking it
+    (tracks it, for a quest that isn't tracked; teammates' quests can only be linked).
+    Shift-right-click abandons it (asks first). Right-click opens the game tracker's own
+    quest menu for a tracked quest. A quest that isn't tracked gets a menu with the same
+    entries (open in the quest log, track, share in a group, abandon) plus link in chat;
+    teammates' quests only have link in chat.
   - Zone: Ctrl-click collapses / expands all its quests (only the quest names),
     Ctrl-right-click shows only that zone (again: all zones). The quest log's tracked
     quests aren't changed by this.

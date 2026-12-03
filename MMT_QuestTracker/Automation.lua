@@ -228,7 +228,8 @@ local function GroupUnits()
     local prefix = raid and "raid" or "party"
     for i = 1, (raid and n or n - 1) do
         local unit = prefix .. i
-        if UnitExists(unit) and not UnitIsUnit(unit, "player") then units[#units + 1] = unit end
+        -- offline group members don't count: no quest log to share with or compare
+        if UnitExists(unit) and not UnitIsUnit(unit, "player") and UnitIsConnected(unit) then units[#units + 1] = unit end
     end
     return units
 end

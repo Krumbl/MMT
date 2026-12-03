@@ -72,6 +72,13 @@ local function InGroup(key)
     return MMT.IsSelf(key) or MMT.UnitForMember(key) ~= nil
 end
 
+-- in the group and online (an offline group member has no quest log to compare)
+local function OnlineInGroup(key)
+    if MMT.IsSelf(key) then return true end
+    local unit = MMT.UnitForMember(key)
+    return unit ~= nil and UnitIsConnected(unit) and true or false
+end
+
 -- you first, then the members that have quest data and are online (or all with data)
 local function Members()
     local me, others = nil, {}
@@ -537,7 +544,7 @@ local function SyncStatus()
     local gapIDs, unsynced, names = {}, {}, {}
     local pushable = {}
     for _, key in ipairs(MMT.SortedMembers()) do
-        if not MMT.IsSelf(key) and InGroup(key) then
+        if not MMT.IsSelf(key) and OnlineInGroup(key) then
             local rec = mod.QuestsOf(key)
             if not rec then
                 unsynced[#unsynced + 1] = key

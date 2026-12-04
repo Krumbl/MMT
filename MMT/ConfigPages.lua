@@ -1534,27 +1534,43 @@ function ns.ToggleNPCReplayWindow(window)
         close:SetPoint("TOPRIGHT", -8, -8)
 
         local C = UI.Column(f, 16, -34, COL_W)
-        C:Note("Record a talk with an NPC on one character (dialog lines, quests picked, Accept, Decline, Complete, the quest reward) and the team replays it when they talk to the same NPC within 10 minutes.")
+        C:Note("This feature allows to record the interaction with an NPC, like accepting and completing quests including what rewards have been selected, and then 'replay' that on the other team members.")
         C:Space(4)
+        local deps, fullDeps = {}, {}
+        local function UpdateDeps()
+            local on = ns.db.npcReplay.enabled and true or false
+            local full = on and ns.db.npcReplay.style ~= "REWARDS"
+            for _, w in ipairs(deps) do UI.SetActive(w, on) end
+            for _, w in ipairs(fullDeps) do UI.SetActive(w, full) end
+        end
+        f.UpdateDeps = UpdateDeps
         local gen, sen = Opt("npcReplay", "enabled")
-        C:Check("Enable NPC Replay", gen, function(v) sen(v) ns.Refresh() end,
+        C:Check("Enable NPC Replay", gen, function(v) sen(v) UpdateDeps() ns.Refresh() end,
             "Records on this character and replays the team's recordings here. Needs MMT on every client.")
+        local m1 = Mark(f)
+        C:Check("Print information to chat", Opt("npcReplay", "report"))
+        local gst, sst = Opt("npcReplay", "style")
+        local cyc = C:Cycle("Replay style", {
+            { value = "FULL", text = "Full Interaction (keybind)" },
+            { value = "REWARDS", text = "Quest Rewards only (auto)" },
+        }, function() return gst() == "REWARDS" and "REWARDS" or "FULL" end, function(v) sst(v) UpdateDeps() ns.Refresh() end)
+        UI.Tooltip(cyc, "Replay style",
+            "|cffffd000Full Interaction (keybind)|r\nAll NPC automations will be disabled when you press the record button. MMT will record all clicks and selections you do with the NPC and stops when the NPC dialog window is closed or after the max threshold. As soon as team members interact with the same NPC, they will automatically replay the entire recorded interaction. Any member can record a full interaction.\n\n"
+            .. "|cffffd000Quest Rewards only (auto)|r\nIn this version NPC automations will still work. In case a quest completion requires a choice for a reward, it will be recorded on the LEADER (FTL > Group > member order) and shared with the team so they auto-select the same reward.")
+        for _, w in ipairs(After(m1)) do deps[#deps + 1] = w end
+        local m2 = Mark(f)
+        local gas, sas = Opt("npcReplay", "armSeconds")
+        C:Slider("Pause Automations (sec)", 5, 30, 1, function() return math.min(30, tonumber(gas()) or 15) end, sas, "%d")
         local gbt, sbt = Opt("npcReplay", "button")
         C:Check("\"Rec\" button on NPC windows", gbt, function(v) sbt(v) ns.Refresh() end,
-            "A small button beside the close button of the gossip and quest windows: records from that page on; again: stop and send.")
-        local gas, sas = Opt("npcReplay", "armSeconds")
-        C:Slider("Pause automation (s)", 5, 60, 5, gas, sas, "%d")
-        C:Note("The key binding (Key Bindings > MMT > \"Record an NPC talk\") or /mmt record pressed before talking: MMT's gossip and quest automation pauses this long while you go to the NPC, and until the talk is over, so you record it from the first page.")
-        C:Space(4)
-        local grw, srw = Opt("npcReplay", "rewards")
-        local cyc = C:Cycle("Quest reward", {
-            { value = "same", text = "Same as recorded" },
-            { value = "manual", text = "Leave to me" },
-        }, grw, srw)
-        UI.Tooltip(cyc, "Quest reward", "On replay, a quest with several rewards: the same choice (by position) as on the recording character, or left to you. A quest with one reward or none is always turned in.")
-        C:Check("Print to chat", Opt("npcReplay", "report"))
+            "A small button beside the close button of the gossip and quest windows: records from that page on; again: stop and send. The key binding (Key Bindings > MMT > \"Record an NPC talk\") or /mmt record pressed before talking pauses MMT's automations for \"Pause Automations\" seconds while you go to the NPC.")
+        for _, w in ipairs(After(m2)) do deps[#deps + 1] = w fullDeps[#fullDeps + 1] = w end
+        local m3 = Mark(f)
+        local gks, sks = Opt("npcReplay", "keepSeconds")
+        C:Slider("Save Replay for (sec)", 30, 300, 10, function() return tonumber(gks()) or 60 end, sks, "%d")
+        for _, w in ipairs(After(m3)) do deps[#deps + 1] = w end
         f:SetSize(COL_W + 32, -C.y + 12)
-        f:SetScript("OnShow", function(self) for _, w in ipairs(self.widgets) do w.Refresh() end end)
+        f:SetScript("OnShow", function(self) for _, w in ipairs(self.widgets) do w.Refresh() end self.UpdateDeps() end)
         UI.CloseOnEscape(f)
         replayWin = f
     end
@@ -1562,6 +1578,7 @@ function ns.ToggleNPCReplayWindow(window)
     replayWin:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
     replayWin:Show()
     for _, w in ipairs(replayWin.widgets) do w.Refresh() end
+    replayWin.UpdateDeps()
 end
 
 ns.RegisterPage("automations", "Automations", function(page)
@@ -1692,7 +1709,7 @@ ns.RegisterPage("automations", "Automations", function(page)
     UI.Tooltip(misc, "Miscellaneous", "Opens a window beside this one: maximum camera distance and the distance window.")
     O:Space(4)
     local replay = O:Button("NPC Replay", function() ns.ToggleNPCReplayWindow(page:GetParent()) end)
-    UI.Tooltip(replay, "NPC Replay", "Opens a window beside this one: record a talk with an NPC (dialog lines, quests, reward) and have the team replay it.")
+    UI.Tooltip(replay, "NPC Replay", "Opens a window beside this one: record a talk with an NPC (dialog lines, quests, reward) and have the team replay it, or share only the leader's quest reward choices.")
 end)
 
 ---------------------------------------------------------------------------

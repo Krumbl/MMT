@@ -129,6 +129,8 @@ M:On("QUEST_COMPLETE", function()
     if MMT.IsBypassed() or Replaying() or not M.db.turnIn then return end
     local choices = GetNumQuestChoices() or 0
     if choices > 1 then
+        -- NPC Replay "Quest rewards only": the leader's choice is taken here
+        if MMT.NPCRewardsHandles and MMT.NPCRewardsHandles() then return end
         MMT.Print("Choose your quest reward.")
         return
     end

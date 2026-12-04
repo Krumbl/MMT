@@ -29,14 +29,28 @@
 -- manual.
 --
 -- Messages: NPCR:<serialized { npc = id, name = text, steps = { ... } }>
+--
+-- Replay style (option "style"):
+--   FULL     the above: a whole talk recorded by key / button, replayed by the team.
+--   REWARDS  "Quest rewards only": MMT's automation keeps working; when the leader
+--            (FTL leader > group leader > team order) turns in a quest with a choice
+--            of rewards, the choice goes to the team (NPCQ:<questID>:<index>:<itemID>).
+--            A member at that quest's reward page takes the same reward and turns it
+--            in; a member waiting at another quest's reward page keeps waiting and
+--            keeps the choice for later; at the NPC, quests with a kept choice are
+--            turned in first. Choices are kept "Save replay for" seconds.
 
 local _, ns = ...
 
-local KEEP_FOR    = 600    -- seconds a received recording waits for its NPC
 local END_GRACE   = 1.5    -- seconds without an NPC window: the talk is over
 local MAX_RECORD  = 120    -- seconds: a recording ends anyway
 
 local function Cfg() return ns.db and ns.db.npcReplay end
+-- seconds a received recording / reward choice waits ("Save replay for", 30 - 300)
+local function Keep() return math.max(30, math.min(300, tonumber(Cfg() and Cfg().keepSeconds) or 60)) end
+local function Style() return Cfg() and Cfg().style == "REWARDS" and "REWARDS" or "FULL" end
+local function FullOn() local c = Cfg() return c and c.enabled and Style() == "FULL" end
+local function RewardsOn() local c = Cfg() return c and c.enabled and Style() == "REWARDS" end
 
 local armedUntil = 0       -- GetTime() until which a press waits for an NPC
 local rec                  -- the recording: { npc, name, steps, started }
@@ -87,7 +101,7 @@ local button = {}   -- the "Rec" buttons on the NPC windows
 local function UpdateButtons()
     for _, b in pairs(button) do
         b:SetText(rec and "|cffff4040Stop|r" or (GetTime() < armedUntil and "|cffffd000Rec...|r" or "Rec"))
-        b:SetShown(Cfg() and Cfg().enabled and Cfg().button and true or false)
+        b:SetShown(FullOn() and Cfg().button and true or false)
     end
 end
 
@@ -136,13 +150,17 @@ end
 function ns.NPCReplayToggle()
     local cfg = Cfg()
     if not (cfg and cfg.enabled) then ns.Print("NPC Replay is off (Automations > NPC Replay...).") return end
+    if Style() ~= "FULL" then
+        ns.Print("NPC Replay is set to \"Quest rewards only\": the leader's reward choices go to the team on their own, nothing to record.")
+        return
+    end
     if rec then ns.NPCReplayFinish() return end
     if NPCWindowOpen() then
         StartRecording()
         Report("recording from this page on. Click \"Stop\" or close the window when done.")
         return
     end
-    local secs = math.max(5, math.min(60, tonumber(cfg.armSeconds) or 15))
+    local secs = math.max(5, math.min(30, tonumber(cfg.armSeconds) or 15))
     armedUntil = GetTime() + secs
     UpdateButtons()
     Report("talk to the NPC within %d seconds; MMT's gossip and quest automation is paused until the talk is over.", secs)
@@ -325,7 +343,7 @@ local function Try(step, page)
     elseif page == "COMPLETE" then
         local n = GetNumQuestChoices() or 0
         if n <= 1 then GetQuestReward(n) return true end
-        if Cfg().rewards == "same" and step.i and step.i >= 1 and step.i <= n then
+        if step.i and step.i >= 1 and step.i <= n then
             GetQuestReward(step.i)
             return true
         end
@@ -346,10 +364,10 @@ end
 -- an NPC page opened: the next step that fits it (true when one was done)
 local function Replay(page)
     local cfg = Cfg()
-    if not (cfg and cfg.enabled) or rec or ns.IsBypassed() then return false end
+    if not FullOn() or rec or ns.IsBypassed() then return false end
     local key = CurrentKey()
     local r = key and recs[key]
-    if r and GetTime() - r.t > KEEP_FOR then recs[key], r = nil, nil end
+    if r and GetTime() - r.t > Keep() then recs[key], r = nil, nil end
     if not r then return false end
     if not play or play.key ~= key then
         play = { key = key, steps = r.steps, pos = 1 }
@@ -380,10 +398,10 @@ end
 -- automation leaves the quest pages to the replay
 function ns.NPCReplayHas()
     local cfg = Cfg()
-    if not (cfg and cfg.enabled) then return false end
+    if not FullOn() then return false end
     local key = CurrentKey()
     local r = key and recs[key]
-    if not r or GetTime() - r.t > KEEP_FOR then return false end
+    if not r or GetTime() - r.t > Keep() then return false end
     return true   -- the whole talk follows the recording
 end
 
@@ -397,7 +415,7 @@ ns.AddGossipHandler(function() return Replay("GOSSIP") end, true)
 ns.Listen("TEAM_MESSAGE", function(key, sender, text)
     if text:sub(1, 5) ~= "NPCR:" or ns.IsSelf(key) then return end
     local cfg = Cfg()
-    if not (cfg and cfg.enabled) then return end
+    if not FullOn() then return end
     local ok, data = pcall(ns.Deserialize, text:sub(6))
     if not ok or type(data) ~= "table" or type(data.steps) ~= "table" then return end
     local npcKey = Key(tonumber(data.npc), data.name)
@@ -462,13 +480,125 @@ ns.OnLogin(function()
 end)
 ns.OnRefresh(UpdateButtons)
 
+---------------------------------------------------------------------------
+-- Replay style "Quest rewards only" (REWARDS)
+---------------------------------------------------------------------------
+local choices = {}     -- [questID] = { i = index, item = itemID, t = GetTime(), from = key }
+local waiting          -- questID whose reward page is open here, waiting for the leader
+local rstats = { sent = 0, received = 0, taken = 0 }
+
+local function LeaderHere() return ns.IsNoticeLeaderHere() end
+
+local function ChoiceItem(i)
+    local link = GetQuestItemLink and GetQuestItemLink("choice", i)
+    return link and tonumber(link:match("item:(%d+)"))
+end
+
+-- a kept choice for this quest (nil when none or too old)
+local function Choice(q)
+    local c = q and choices[q]
+    if c and GetTime() - c.t > Keep() then choices[q], c = nil, nil end
+    return c
+end
+
+-- the reward page of quest q is open: take the leader's choice and turn it in
+local function TakeReward(q)
+    local c = Choice(q)
+    if not c then return false end
+    local n = GetNumQuestChoices() or 0
+    if n <= 1 then return false end
+    local pick
+    if c.item then for i = 1, n do if ChoiceItem(i) == c.item then pick = i break end end end
+    if not pick and c.i and c.i >= 1 and c.i <= n then pick = c.i end
+    if not pick then return false end
+    choices[q], waiting = nil, nil
+    rstats.taken = rstats.taken + 1
+    local link = GetQuestItemLink and GetQuestItemLink("choice", pick)
+    Report("took %s (as %s).", link or ("reward " .. pick), ns.ShownName(c.from))
+    GetQuestReward(pick)
+    return true
+end
+
+-- not the leader, at a reward page with a choice: MMT handles it (the Quest
+-- Tracker's turn-in leaves it alone instead of asking you to choose)
+function ns.NPCRewardsHandles()
+    if not RewardsOn() or LeaderHere() or ns.IsBypassed() then return false end
+    return (GetNumQuestChoices() or 0) > 1
+end
+
+ns.On("QUEST_COMPLETE", function()
+    if not ns.NPCRewardsHandles() then return end
+    local q = Plain(GetQuestID())
+    if not q then return end
+    if TakeReward(q) then return end
+    waiting = q
+    Report("waiting for %s's reward choice for %s.", ns.NoticeLeader() and ns.ShownName(ns.NoticeLeader()) or "the leader", Plain(GetTitleText and GetTitleText()) or "this quest")
+end)
+ns.On("QUEST_FINISHED", function() waiting = nil end)
+
+-- at the NPC: quests with a kept choice are turned in first (before MMT's
+-- other gossip / greeting automation picks another quest)
+ns.AddGossipHandler(function()
+    if not RewardsOn() or LeaderHere() or ns.IsBypassed() or not C_GossipInfo then return false end
+    for _, info in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
+        if info.isComplete and Choice(info.questID) then
+            C_GossipInfo.SelectActiveQuest(info.questID)
+            return true
+        end
+    end
+    return false
+end, true)
+
+-- the leader's reward page: quest and choices noted when it opens (after
+-- GetQuestReward the window's data may be gone already)
+local leaderPage   -- { q, n, items = { [i] = itemID } }
+ns.On("QUEST_COMPLETE", function()
+    leaderPage = nil
+    if not RewardsOn() or not LeaderHere() then return end
+    local q, n = Plain(GetQuestID()), GetNumQuestChoices() or 0
+    if not q or n <= 1 then return end
+    leaderPage = { q = q, n = n, items = {} }
+    for i = 1, n do leaderPage.items[i] = ChoiceItem(i) end
+end)
+-- the leader turns in a quest with a choice: tell the team
+local function LeaderChose(choice)
+    local p = leaderPage
+    leaderPage = nil
+    if not p or not RewardsOn() or not LeaderHere() then return end
+    local i = tonumber(choice) or 0
+    if i < 1 or i > p.n then return end
+    rstats.sent = rstats.sent + 1
+    ns.SendToTeam(("NPCQ:%d:%d:%d"):format(p.q, i, p.items[i] or 0), true, "ALERT")
+    ns.Debug("NPC REPLAY reward choice for quest %d: %d (item %s) sent", p.q, i, tostring(p.items[i]))
+end
+ns.OnLogin(function()
+    if GetQuestReward then hooksecurefunc("GetQuestReward", LeaderChose) end
+end)
+
+ns.Listen("TEAM_MESSAGE", function(key, sender, text)
+    local q, i, item = text:match("^NPCQ:(%d+):(%d+):(%d+)$")
+    if not q or ns.IsSelf(key) or not RewardsOn() then return end
+    q, i, item = tonumber(q), tonumber(i), tonumber(item)
+    choices[q] = { i = i, item = item ~= 0 and item or nil, t = GetTime(), from = key }
+    rstats.received = rstats.received + 1
+    -- this quest's reward page is open here: take it now; another quest's page
+    -- keeps waiting and this choice is kept for later
+    local here = QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() and Plain(GetQuestID())
+    if here == q and ns.NPCRewardsHandles() then TakeReward(q)
+    elseif waiting and waiting ~= q then ns.Debug("NPC REPLAY choice for quest %d kept (waiting for %d)", q, waiting) end
+end)
+
 function ns.NPCReplayReport(add)
     local cfg = Cfg() or {}
     local n = 0
     for _ in pairs(recs) do n = n + 1 end
-    add(("-- NPC Replay  enabled=%s button=%s pause=%s rewards=%s  recording=%s armed=%s  recorded=%d sent=%d received=%d replays=%d skipped=%d  stored=%d  replaying=%s"):format(
-        tostring(cfg.enabled), tostring(cfg.button), tostring(cfg.armSeconds), tostring(cfg.rewards),
+    add(("-- NPC Replay  enabled=%s style=%s button=%s pause=%s keep=%s  recording=%s armed=%s  recorded=%d sent=%d received=%d replays=%d skipped=%d  stored=%d  replaying=%s"):format(
+        tostring(cfg.enabled), Style(), tostring(cfg.button), tostring(cfg.armSeconds), tostring(Keep()),
         rec and (#rec.steps .. " steps") or "no", tostring(GetTime() < armedUntil),
         stats.recorded, stats.sent, stats.received, stats.replayed, stats.skipped, n,
         play and (play.key .. " step " .. play.pos .. "/" .. #play.steps) or "no"))
+    local kept = {}
+    for q in pairs(choices) do kept[#kept + 1] = tostring(q) end
+    add(("   rewards only: leader here=%s sent=%d received=%d taken=%d waiting=%s kept=[%s]"):format(
+        tostring(LeaderHere()), rstats.sent, rstats.received, rstats.taken, tostring(waiting), table.concat(kept, ",")))
 end

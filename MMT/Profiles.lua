@@ -148,7 +148,9 @@ ns.defaults = {
     -- profiles is copied over by the module once)
     gossip   = { vendor = true, taxi = true, bank = true, dialog = true },
     -- NPC Replay (NPCReplay.lua): record a talk with an NPC, the team replays it
-    npcReplay = { enabled = true, button = true, armSeconds = 15, rewards = "same", report = true },
+    -- style: FULL (record a whole talk by key / button, the team replays it) | REWARDS
+    -- (the leader's quest reward choices go to the team automatically)
+    npcReplay = { enabled = true, button = true, style = "FULL", armSeconds = 15, keepSeconds = 60, report = true },
     -- items never traded / mailed by MMT, whatever role wants them:
     -- { { itemID, name, trade = true, mail = true }, ... } (Trade / Mail / Vendor > Exclusion List)
     exclusions = {},

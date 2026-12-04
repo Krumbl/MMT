@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.9: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.10: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -578,17 +578,24 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   "mybox"), camera zoom, distance window (off by default; distance to your target, mostly for hunters
   avoiding the dead zone; font, outline, alignment, size, width and background are in
   "Format window", a small window beside the settings).
-  - "NPC Replay" (side window, on): record a talk with an NPC on one character and the
+  - "NPC Replay" (side window, on), "Replay style" "Full Interaction (keybind)" (default)
+    or "Quest Rewards only (auto)"; "Save Replay for" (30-300 s, default 60) is how long a
+    recording or reward choice waits. Quest Rewards only: MMT's automations keep working;
+    when the leader (FTL > group > team order) turns in a quest with a reward choice, the
+    choice goes to the team (NPCQ, by item, else position). A member at that quest's reward
+    page takes it and turns it in; one waiting at another quest's reward page keeps waiting
+    and keeps the choice; at the NPC, quests with a kept choice are turned in first.
+    Full Interaction: record a talk with an NPC on one character and the
     team replays it. Press the key binding "Record an NPC talk" (Key Bindings > MMT) or
-    `/mmt record`, then talk to the NPC within 15 seconds (adjustable): MMT's gossip and
+    `/mmt record`, then talk to the NPC within 15 seconds ("Pause Automations", up to 30): MMT's gossip and
     quest automation pauses from the press until the talk is over, so every page is
     yours. Or click "Rec" on the gossip / quest window to record from that page on
     ("Stop" ends it). Recorded: dialog lines, quests picked, Accept, Decline, Complete and the
     quest reward. The talk ends when no NPC window was open for 1.5 s; the steps go to
     the team (NPCR). A team member that talks to the same NPC (NPC ID, else name) within
-    10 minutes walks through them, or starts at once when that NPC's window is open
+    "Save Replay for" walks through them, or starts at once when that NPC's window is open
     already. Steps that don't fit (a quest it has already, a line it doesn't see) are
-    skipped; quest reward: same choice (by position) or "Leave to me"; quests that cost
+    skipped; quest reward: the same choice (by position); quests that cost
     gold and lines asking for a confirmation stay manual. The replayed talk follows the
     recording only: pages without a recorded step (a follow-up quest you didn't take)
     stay yours, MMT's automation stays out of it. A decline is recorded from the window

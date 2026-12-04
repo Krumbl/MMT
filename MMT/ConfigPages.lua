@@ -1539,7 +1539,8 @@ function ns.ToggleNPCReplayWindow(window)
         local deps, fullDeps = {}, {}
         local function UpdateDeps()
             local on = ns.db.npcReplay.enabled and true or false
-            local full = on and ns.db.npcReplay.style ~= "REWARDS"
+            local st = ns.db.npcReplay.style
+            local full = on and st ~= "REWARDS" and st ~= "PRESEL"
             for _, w in ipairs(deps) do UI.SetActive(w, on) end
             for _, w in ipairs(fullDeps) do UI.SetActive(w, full) end
         end
@@ -1553,10 +1554,12 @@ function ns.ToggleNPCReplayWindow(window)
         local cyc = C:Cycle("Replay style", {
             { value = "FULL", text = "Full Interaction (keybind)" },
             { value = "REWARDS", text = "Quest Rewards only (auto)" },
-        }, function() return gst() == "REWARDS" and "REWARDS" or "FULL" end, function(v) sst(v) UpdateDeps() ns.Refresh() end)
+            { value = "PRESEL", text = "Reward Pre-Selection" },
+        }, function() local v = gst() return (v == "REWARDS" or v == "PRESEL") and v or "FULL" end, function(v) sst(v) UpdateDeps() ns.Refresh() end)
         UI.Tooltip(cyc, "Replay style",
             "|cffffd000Full Interaction (keybind)|r\nAll NPC automations will be disabled when you press the record button. MMT will record all clicks and selections you do with the NPC and stops when the NPC dialog window is closed or after the max threshold. As soon as team members interact with the same NPC, they will automatically replay the entire recorded interaction. Any member can record a full interaction.\n\n"
-            .. "|cffffd000Quest Rewards only (auto)|r\nIn this version NPC automations will still work. In case a quest completion requires a choice for a reward, it will be recorded on the LEADER (FTL > Group > member order) and shared with the team so they auto-select the same reward.")
+            .. "|cffffd000Quest Rewards only (auto)|r\nIn this version NPC automations will still work. In case a quest completion requires a choice for a reward, it will be recorded on the LEADER (FTL > Group > member order) and shared with the team so they auto-select the same reward.\n\n"
+            .. "|cffffd000Reward Pre-Selection|r\nEnabling this allows you to right click on quest rewards in your quest log and assign team members to it. Once you hand in that quest, they will automatically pick the assigned reward and complete the quest.")
         for _, w in ipairs(After(m1)) do deps[#deps + 1] = w end
         -- the two sliders side by side: "Pause Automations" (Full Interaction only) and "Save Replay for"
         local HALF = math.floor((COL_W - 16) / 2)
@@ -1567,7 +1570,7 @@ function ns.ToggleNPCReplayWindow(window)
         C:Add(pause, 38)
         keep:SetPoint("TOPLEFT", pause, "TOPLEFT", HALF + 16, 0)
         UI.Tooltip(pause, "Pause Automations", "Full Interaction: after the record key (or /mmt record) is pressed with no NPC window open, MMT's NPC automations stay off this long while you go to the NPC, and until the talk is over.")
-        UI.Tooltip(keep, "Save Replay for", "How long a received recording (Full Interaction) or reward choice (Quest Rewards only) waits for its NPC.")
+        UI.Tooltip(keep, "Save Replay for", "How long a received recording (Full Interaction) or reward choice (Quest Rewards only) waits for its NPC. Pre-selected rewards (Reward Pre-Selection) are kept until the quest is turned in (at most 7 days).")
         deps[#deps + 1] = pause deps[#deps + 1] = keep fullDeps[#fullDeps + 1] = pause
         -- the record key, set right here (Full Interaction)
         local m2 = Mark(f)

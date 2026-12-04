@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.11: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.12: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -578,13 +578,18 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   "mybox"), camera zoom, distance window (off by default; distance to your target, mostly for hunters
   avoiding the dead zone; font, outline, alignment, size, width and background are in
   "Format window", a small window beside the settings).
-  - "NPC Replay" (side window, on), "Replay style" "Full Interaction (keybind)" (default)
-    or "Quest Rewards only (auto)"; "Save Replay for" (30-300 s, default 60) is how long a
+  - "NPC Replay" (side window, on), "Replay style" "Full Interaction (keybind)" (default),
+    "Quest Rewards only (auto)" or "Reward Pre-Selection"; "Save Replay for" (30-300 s, default 60) is how long a
     recording or reward choice waits. Quest Rewards only: MMT's automations keep working;
     when the leader (FTL > group > team order) turns in a quest with a reward choice, the
     choice goes to the team (NPCQ, by item, else position). A member at that quest's reward
     page takes it and turns it in; one waiting at another quest's reward page keeps waiting
     and keeps the choice; at the NPC, quests with a kept choice are turned in first.
+    Reward Pre-Selection: right-click a quest reward in the quest log and tick the team
+    members that take it (one reward per member and quest; the names show under the
+    reward). The picks go to the team (NPCA) and stay up to 7 days; a member turning in
+    that quest takes its reward. With another style or NPC Replay off the right-click
+    does nothing.
     Full Interaction: record a talk with an NPC on one character and the
     team replays it. Press the key binding "Record an NPC talk" (Key Bindings > MMT) or
     `/mmt record`, then talk to the NPC within 15 seconds ("Pause Automations", up to 30): MMT's gossip and

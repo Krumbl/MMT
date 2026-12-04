@@ -48,9 +48,13 @@ local MAX_RECORD  = 120    -- seconds: a recording ends anyway
 local function Cfg() return ns.db and ns.db.npcReplay end
 -- seconds a received recording / reward choice waits ("Save replay for", 30 - 300)
 local function Keep() return math.max(30, math.min(300, tonumber(Cfg() and Cfg().keepSeconds) or 60)) end
-local function Style() return Cfg() and Cfg().style == "REWARDS" and "REWARDS" or "FULL" end
+local function Style()
+    local st = Cfg() and Cfg().style
+    return (st == "REWARDS" or st == "PRESEL") and st or "FULL"
+end
 local function FullOn() local c = Cfg() return c and c.enabled and Style() == "FULL" end
 local function RewardsOn() local c = Cfg() return c and c.enabled and Style() == "REWARDS" end
+local function PreselOn() local c = Cfg() return c and c.enabled and Style() == "PRESEL" end
 
 local armedUntil = 0       -- GetTime() until which a press waits for an NPC
 local rec                  -- the recording: { npc, name, steps, started }
@@ -151,7 +155,7 @@ function ns.NPCReplayToggle()
     local cfg = Cfg()
     if not (cfg and cfg.enabled) then ns.Print("NPC Replay is off (Automations > NPC Replay...).") return end
     if Style() ~= "FULL" then
-        ns.Print("NPC Replay is set to \"Quest rewards only\": the leader's reward choices go to the team on their own, nothing to record.")
+        ns.Print("NPC Replay records only with the replay style \"Full Interaction\" (Automations > NPC Replay...).")
         return
     end
     if rec then ns.NPCReplayFinish() return end
@@ -521,13 +525,15 @@ end
 
 -- not the leader, at a reward page with a choice: MMT handles it (the Quest
 -- Tracker's turn-in leaves it alone instead of asking you to choose)
+local PreselFor   -- (below) the pre-selected reward of this character for a quest
 function ns.NPCRewardsHandles()
-    if not RewardsOn() or LeaderHere() or ns.IsBypassed() then return false end
-    return (GetNumQuestChoices() or 0) > 1
+    if ns.IsBypassed() or (GetNumQuestChoices() or 0) <= 1 then return false end
+    if PreselOn() then return PreselFor(Plain(GetQuestID())) ~= nil end
+    return RewardsOn() and not LeaderHere()
 end
 
 ns.On("QUEST_COMPLETE", function()
-    if not ns.NPCRewardsHandles() then return end
+    if not RewardsOn() or not ns.NPCRewardsHandles() then return end
     local q = Plain(GetQuestID())
     if not q then return end
     if TakeReward(q) then return end
@@ -588,6 +594,241 @@ ns.Listen("TEAM_MESSAGE", function(key, sender, text)
     elseif waiting and waiting ~= q then ns.Debug("NPC REPLAY choice for quest %d kept (waiting for %d)", q, waiting) end
 end)
 
+---------------------------------------------------------------------------
+-- Replay style "Reward Pre-Selection" (PRESEL): right-click a quest reward in
+-- the quest log and pick the team members that take it. Every client keeps the
+-- picks (NPCA:<questID>:<index>:<itemID>:<member key>, index 0 = none) in
+-- MMTDB.npcPresel; a member turning in that quest takes its reward. One member
+-- has one reward per quest.
+---------------------------------------------------------------------------
+local PRESEL_DAYS = 7
+local hooked, menu = {}, nil
+
+local function Store()
+    MMTDB.npcPresel = MMTDB.npcPresel or {}
+    return MMTDB.npcPresel
+end
+
+-- the pick of a member for a quest: { i, item } or nil
+local function Pick(q, key)
+    local e = q and Store()[q]
+    return e and e.m and e.m[ns.NormKey(key)]
+end
+PreselFor = function(q) return q and Pick(q, ns.PlayerFull()) end
+
+local RefreshOverlays   -- (below)
+local function Assign(q, key, i, item, fromTeam)
+    local st = Store()
+    local nk = ns.NormKey(key)
+    st[q] = st[q] or { m = {} }
+    st[q].t = time()
+    st[q].m[nk] = (i and i > 0) and { i = i, item = item } or nil
+    if next(st[q].m) == nil then st[q] = nil end
+    if not fromTeam then ns.SendToTeam(("NPCA:%d:%d:%d:%s"):format(q, i or 0, item or 0, key), false, "NORMAL") end
+    if RefreshOverlays then RefreshOverlays() end
+    if menu and menu:IsShown() and menu.Fill then menu.Fill() end
+end
+
+ns.Listen("TEAM_MESSAGE", function(key, sender, text)
+    local q, i, item, who = text:match("^NPCA:(%d+):(%d+):(%d+):(.+)$")
+    if not q or ns.IsSelf(key) or not (Cfg() and Cfg().enabled) then return end
+    Assign(tonumber(q), who, tonumber(i), tonumber(item) ~= 0 and tonumber(item) or nil, true)
+end)
+
+ns.OnLogin(function()
+    local cut = time() - PRESEL_DAYS * 86400
+    for q, e in pairs(Store()) do if (e.t or 0) < cut then Store()[q] = nil end end
+end)
+
+-- at the NPC: a quest with this character's pick is turned in with that reward
+ns.On("QUEST_COMPLETE", function()
+    if not PreselOn() or ns.IsBypassed() then return end
+    local q = Plain(GetQuestID())
+    local p = PreselFor(q)
+    local n = GetNumQuestChoices() or 0
+    if not p or n <= 1 then return end
+    local pick
+    if p.item then for i = 1, n do if ChoiceItem(i) == p.item then pick = i break end end end
+    if not pick and p.i and p.i >= 1 and p.i <= n then pick = p.i end
+    if not pick then return end
+    local link = GetQuestItemLink and GetQuestItemLink("choice", pick)
+    Report("took the pre-selected %s.", link or ("reward " .. pick))
+    Assign(q, ns.PlayerFull(), 0, nil, true)   -- done here (the others keep theirs)
+    GetQuestReward(pick)
+end)
+
+-- the quest selected in the quest log
+local function LogQuest()
+    if C_QuestLog and C_QuestLog.GetSelectedQuest then
+        local q = Plain(C_QuestLog.GetSelectedQuest())
+        if q and q > 0 then return q end
+    end
+    if GetQuestLogSelection and GetQuestLogTitle then
+        local idx = GetQuestLogSelection()
+        if idx and idx > 0 then
+            local q = select(8, GetQuestLogTitle(idx))
+            if q and q > 0 then return q end
+        end
+    end
+end
+local function LogChoiceItem(i)
+    local link = GetQuestLogItemLink and GetQuestLogItemLink("choice", i)
+    return link and tonumber(link:match("item:(%d+)")), link
+end
+
+local function IsDescendant(f, parent)
+    while f do
+        if f == parent then return true end
+        f = f.GetParent and f:GetParent()
+    end
+    return false
+end
+-- a reward button showing the quest log's quest (not the NPC's quest window)
+local function InLog(b)
+    if QuestFrame and QuestFrame:IsShown() and IsDescendant(b, QuestFrame) then return false end
+    return true
+end
+local function ChoiceIndex(b)
+    if b.type ~= "choice" or (b.objectType and b.objectType ~= "item") then return nil end
+    local id = b.GetID and b:GetID()
+    return id and id > 0 and id or nil
+end
+
+-- names of the members that took this reward, under the button
+RefreshOverlays = function()
+    local q = PreselOn() and LogQuest()
+    for b in pairs(hooked) do
+        local idx = q and b:IsShown() and InLog(b) and ChoiceIndex(b)
+        local names = {}
+        if idx then
+            local e = Store()[q]
+            for _, key in ipairs(ns.SortedMembers()) do
+                local p = e and e.m[ns.NormKey(key)]
+                if p and p.i == idx then names[#names + 1] = ns.ShownName(key) end
+            end
+        end
+        if b.mmtPresel then b.mmtPresel:SetText(#names > 0 and ("|cff9fd0ff> " .. table.concat(names, ", ") .. "|r") or "") end
+    end
+end
+
+local function ShowMenu(b, q, idx)
+    local UI = ns.UI
+    if not menu then
+        local f = CreateFrame("Frame", "MMTRewardPreselMenu", UIParent)
+        f:SetFrameStrata("DIALOG")
+        f:SetClampedToScreen(true)
+        f:EnableMouse(true)
+        UI.Fill(f, 0.05, 0.05, 0.06, 0.96)
+        UI.Border(f, 0.22, 0.22, 0.24, 1)
+        f.title = UI.Label(f, "", "GameFontNormal")
+        f.title:SetPoint("TOPLEFT", 10, -10)
+        f.title:SetPoint("RIGHT", -28, 0)
+        f.title:SetJustifyH("LEFT")
+        local close = UI.TextButton(f, "x", function() f:Hide() end, 20)
+        close:SetPoint("TOPRIGHT", -4, -4)
+        f.rows = {}
+        UI.CloseOnEscape(f)
+        menu = f
+    end
+    local f = menu
+    f.q, f.idx = q, idx
+    f.Fill = function()
+        local item, link = LogChoiceItem(f.idx)
+        f.item = item
+        f.title:SetText("Take " .. (link or ("reward " .. f.idx)) .. ":")
+        local keys = ns.SortedMembers()
+        for n, key in ipairs(keys) do
+            local row = f.rows[n]
+            if not row then
+                row = CreateFrame("Button", nil, f)
+                row:SetSize(220, 20)
+                row.check = row:CreateTexture(nil, "ARTWORK")
+                row.check:SetSize(16, 16)
+                row.check:SetPoint("LEFT", 2, 0)
+                row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+                row.box = row:CreateTexture(nil, "BACKGROUND")
+                row.box:SetSize(16, 16)
+                row.box:SetPoint("LEFT", 2, 0)
+                row.box:SetColorTexture(1, 1, 1, 0.08)
+                row.text = UI.Label(row, "")
+                row.text:SetPoint("LEFT", 24, 0)
+                row.text:SetPoint("RIGHT", -2, 0)
+                row.text:SetJustifyH("LEFT")
+                local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints()
+                hl:SetColorTexture(1, 1, 1, 0.08)
+                row:SetScript("OnClick", function(self)
+                    local mine = Pick(f.q, self.key)
+                    if mine and mine.i == f.idx then Assign(f.q, self.key, 0, nil)
+                    else Assign(f.q, self.key, f.idx, f.item) end
+                end)
+                f.rows[n] = row
+            end
+            row.key = key
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 8, -30 - (n - 1) * 20)
+            local p = Pick(f.q, key)
+            row.check:SetShown(p and p.i == f.idx and true or false)
+            local other = p and p.i ~= f.idx and ("  |cff808080(reward " .. p.i .. ")|r") or ""
+            local online = ns.IsSelf(key) or ns.IsOnline(key)
+            row.text:SetText((online and "" or "|cff808080") .. ns.ShownName(key) .. (online and "" or " (offline)|r") .. other)
+            row:Show()
+        end
+        for n = #keys + 1, #f.rows do f.rows[n]:Hide() end
+        f:SetSize(236, 38 + #keys * 20)
+    end
+    f.Fill()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", b, "TOPRIGHT", 4, 0)
+    f:Show()
+end
+
+local function OnRewardMouseUp(b, mouse)
+    if mouse ~= "RightButton" then return end
+    if not PreselOn() then return end   -- other styles / NPC Replay off: the right-click is ignored
+    local idx = InLog(b) and ChoiceIndex(b)
+    local q = idx and LogQuest()
+    if not q then return end
+    ShowMenu(b, q, idx)
+end
+
+local function HookButton(b)
+    if not b or hooked[b] or not b.HookScript then return end
+    hooked[b] = true
+    b:HookScript("OnMouseUp", OnRewardMouseUp)
+    b:HookScript("OnShow", function() C_Timer.After(0, RefreshOverlays) end)
+    b:HookScript("OnEnter", function(self)
+        if PreselOn() and InLog(self) and ChoiceIndex(self) and GameTooltip:IsOwned(self) then
+            GameTooltip:AddLine("Right-click: pick the team members that take this reward (NPC Replay).", 0.6, 0.8, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    b.mmtPresel = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.mmtPresel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, 1)
+    b.mmtPresel:SetWidth(150)
+    b.mmtPresel:SetJustifyH("LEFT")
+    b.mmtPresel:SetWordWrap(false)
+end
+
+local function HookAll()
+    for _, name in ipairs({ "QuestInfoRewardsFrame", "MapQuestInfoRewardsFrame" }) do
+        local rf = _G[name]
+        for _, b in ipairs(rf and rf.RewardButtons or {}) do HookButton(b) end
+    end
+    for i = 1, 10 do HookButton(_G["QuestLogItem" .. i]) end
+end
+ns.OnLogin(function()
+    HookAll()
+    if QuestInfo_GetRewardButton then
+        hooksecurefunc("QuestInfo_GetRewardButton", function(rf, index)
+            HookButton(rf and rf.RewardButtons and rf.RewardButtons[index])
+        end)
+    end
+    if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", function() C_Timer.After(0, RefreshOverlays) end) end
+end)
+ns.On("QUEST_LOG_UPDATE", function() if PreselOn() then RefreshOverlays() end end)
+ns.OnRefresh(function() RefreshOverlays() end)
+
 function ns.NPCReplayReport(add)
     local cfg = Cfg() or {}
     local n = 0
@@ -601,4 +842,12 @@ function ns.NPCReplayReport(add)
     for q in pairs(choices) do kept[#kept + 1] = tostring(q) end
     add(("   rewards only: leader here=%s sent=%d received=%d taken=%d waiting=%s kept=[%s]"):format(
         tostring(LeaderHere()), rstats.sent, rstats.received, rstats.taken, tostring(waiting), table.concat(kept, ",")))
+    local pre, nb = {}, 0
+    for q, e in pairs(Store()) do
+        local who = {}
+        for k, p in pairs(e.m or {}) do who[#who + 1] = ns.Repr(k) .. "=" .. tostring(p.i) end
+        pre[#pre + 1] = q .. "{" .. table.concat(who, ",") .. "}"
+    end
+    for _ in pairs(hooked) do nb = nb + 1 end
+    add(("   pre-selection: reward buttons hooked=%d  picks=%s"):format(nb, #pre > 0 and table.concat(pre, " ") or "-"))
 end

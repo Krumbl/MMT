@@ -1558,17 +1558,26 @@ function ns.ToggleNPCReplayWindow(window)
             "|cffffd000Full Interaction (keybind)|r\nAll NPC automations will be disabled when you press the record button. MMT will record all clicks and selections you do with the NPC and stops when the NPC dialog window is closed or after the max threshold. As soon as team members interact with the same NPC, they will automatically replay the entire recorded interaction. Any member can record a full interaction.\n\n"
             .. "|cffffd000Quest Rewards only (auto)|r\nIn this version NPC automations will still work. In case a quest completion requires a choice for a reward, it will be recorded on the LEADER (FTL > Group > member order) and shared with the team so they auto-select the same reward.")
         for _, w in ipairs(After(m1)) do deps[#deps + 1] = w end
-        local m2 = Mark(f)
+        -- the two sliders side by side: "Pause Automations" (Full Interaction only) and "Save Replay for"
+        local HALF = math.floor((COL_W - 16) / 2)
         local gas, sas = Opt("npcReplay", "armSeconds")
-        C:Slider("Pause Automations (sec)", 5, 30, 1, function() return math.min(30, tonumber(gas()) or 15) end, sas, "%d")
-        local gbt, sbt = Opt("npcReplay", "button")
-        C:Check("\"Rec\" button on NPC windows", gbt, function(v) sbt(v) ns.Refresh() end,
-            "A small button beside the close button of the gossip and quest windows: records from that page on; again: stop and send. The key binding (Key Bindings > MMT > \"Record an NPC talk\") or /mmt record pressed before talking pauses MMT's automations for \"Pause Automations\" seconds while you go to the NPC.")
-        for _, w in ipairs(After(m2)) do deps[#deps + 1] = w fullDeps[#fullDeps + 1] = w end
-        local m3 = Mark(f)
+        local pause = UI.Slider(f, HALF, "Pause Automations (sec)", 5, 30, 1, function() return math.min(30, tonumber(gas()) or 15) end, sas, "%d")
         local gks, sks = Opt("npcReplay", "keepSeconds")
-        C:Slider("Save Replay for (sec)", 30, 300, 10, function() return tonumber(gks()) or 60 end, sks, "%d")
-        for _, w in ipairs(After(m3)) do deps[#deps + 1] = w end
+        local keep = UI.Slider(f, HALF, "Save Replay for (sec)", 30, 300, 10, function() return tonumber(gks()) or 60 end, sks, "%d")
+        C:Add(pause, 38)
+        keep:SetPoint("TOPLEFT", pause, "TOPLEFT", HALF + 16, 0)
+        UI.Tooltip(pause, "Pause Automations", "Full Interaction: after the record key (or /mmt record) is pressed with no NPC window open, MMT's NPC automations stay off this long while you go to the NPC, and until the talk is over.")
+        UI.Tooltip(keep, "Save Replay for", "How long a received recording (Full Interaction) or reward choice (Quest Rewards only) waits for its NPC.")
+        deps[#deps + 1] = pause deps[#deps + 1] = keep fullDeps[#fullDeps + 1] = pause
+        -- the record key, set right here (Full Interaction)
+        local m2 = Mark(f)
+        C:Space(2)
+        local keyLabel = UI.Label(f, "Record key (Full Interaction)")
+        local recKey = UI.KeyBind(f, 150, "MMT_NPC_RECORD")
+        C:Add(recKey, UI.ROW + 4, COL_W - 150)
+        keyLabel:SetPoint("LEFT", recKey, "LEFT", -(COL_W - 150), 0)
+        UI.Tooltip(recKey, "Record an NPC talk", "Click, then press the key; right-click clears it. Pressed before talking to an NPC (or on an open NPC window), it records the talk; pressed again (or the window closed), it sends it to the team. Same as Key Bindings > MMT > \"Record an NPC talk\" and /mmt record.")
+        for _, w in ipairs(After(m2)) do deps[#deps + 1] = w fullDeps[#fullDeps + 1] = w end
         f:SetSize(COL_W + 32, -C.y + 12)
         f:SetScript("OnShow", function(self) for _, w in ipairs(self.widgets) do w.Refresh() end self.UpdateDeps() end)
         UI.CloseOnEscape(f)

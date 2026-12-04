@@ -101,7 +101,7 @@ local button = {}   -- the "Rec" buttons on the NPC windows
 local function UpdateButtons()
     for _, b in pairs(button) do
         b:SetText(rec and "|cffff4040Stop|r" or (GetTime() < armedUntil and "|cffffd000Rec...|r" or "Rec"))
-        b:SetShown(FullOn() and Cfg().button and true or false)
+        b:SetShown(FullOn() and true or false)
     end
 end
 

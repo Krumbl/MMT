@@ -99,6 +99,11 @@ end
 
 local function KindLabel(kind, profile)
     if kind == "states" then return "module on/off states" end
+    local page = kind and kind:match("^page:(.+)$")
+    if page then
+        local spec = ns.PAGE_SYNC and ns.PAGE_SYNC[page]
+        return ("%s settings"):format(spec and spec.title or page)
+    end
     local modName = kind and kind:match("^mod:(.+)$")
     if modName then return ("%s settings"):format(ModuleTitle(modName)) end
     if profile and profile ~= "" then return ("core settings (profile \"%s\")"):format(profile) end
@@ -325,6 +330,13 @@ end
 function ns.SendModuleStates()
     if not ns.db then return end
     return Start("states", KindLabel("states"), "MMTS1:" .. ns.Serialize(ns.ModuleStates()))
+end
+
+-- the settings of one core page (its "Sync to team" button)
+function ns.SendPageSettings(page)
+    local data = ns.ExportPageSettings and ns.ExportPageSettings(page)
+    if not data then return end
+    return Start("page:" .. page, KindLabel("page:" .. page), "MMTP1:" .. page .. ":" .. ns.Serialize(data))
 end
 
 function ns.SendModuleSettings(m)
@@ -621,6 +633,43 @@ local function Complete(t)
     end
     local label = KindLabel(t.kind, t.profile)
 
+    local pageKey, pageBody = payload:match("^MMTP1:([%w_]+):(.*)$")
+    if pageKey then
+        local spec = ns.PAGE_SYNC and ns.PAGE_SYNC[pageKey]
+        label = KindLabel("page:" .. pageKey)
+        local data = ns.Deserialize(pageBody)
+        if not spec or type(data) ~= "table" then
+            ns.Print("%sCould not read|r the %s from %s.", BAD, label, Name(t.who))
+            Answer(t, "BAD")
+            return
+        end
+        ns.Print("%sReceived|r the %s from %s completely.", OK, label, Name(t.who))
+        Answer(t, "RECV")
+        AskOrAccept(("%s wants to share the settings of the core page \"%s\" with you.\n\nAccepting replaces only the settings of that page in your profile \"%s\"."):format(
+                t.who, spec.title, ns.CurrentProfileName()),
+            ("%s settings from %s"):format(spec.title, Name(t.who)),
+            function()
+                local hidBefore = PrivacyNow()
+                ns.privacyReloading = true
+                local ok = ns.ImportPageSettings(pageKey, data)
+                ns.privacyReloading = nil
+                if ok then
+                    ns.Print("%s settings from %s applied.", spec.title, Name(t.who))
+                    if PrivacyNow() ~= hidBefore then
+                        Answer(t, "ACCEPT:R")
+                        AskSyncReload()
+                    else
+                        Answer(t, "ACCEPT")
+                    end
+                end
+            end,
+            function()
+                ns.Print("%s settings from %s declined.", spec.title, Name(t.who))
+                Answer(t, "DECLINE")
+            end)
+        return
+    end
+
     local modName, body = payload:match("^MMTM1:([%w_]+):(.*)$")
     if modName then
         label = KindLabel("mod:" .. modName)
@@ -722,6 +771,7 @@ function ns.OnSyncMessage(key, sender, text, channel)
     if aid then OnAck(key, sender, aid, status) return end
 
     local hid, hparts, kind, profile = text:match("^SYNCHI:(%d+):(%d+):(mod:[%w_]+):(.*)$")
+    if not hid then hid, hparts, kind, profile = text:match("^SYNCHI:(%d+):(%d+):(page:[%w_]+):(.*)$") end
     if not hid then hid, hparts, kind, profile = text:match("^SYNCHI:(%d+):(%d+):(%a+):(.*)$") end
     if hid then
         local parts = tonumber(hparts)

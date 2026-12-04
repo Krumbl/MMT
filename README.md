@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.8: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.9: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -40,6 +40,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   (`MMT_Statistics`).
 - Lists that scroll (the page list, module and team lists) show a small arrow at the top or
   bottom edge while there is more above or below; clicking it scrolls.
+- Every core settings page (Team, Roles, Info Window, Alerts, FTL, Automations, Trade / Mail /
+  Vendor) has its own "Sync to team" button in the bottom right: it sends only the settings
+  of that page (`ns.PAGE_SYNC` in Profiles.lua lists them); Profiles > Sync to team sends all.
 - Settings sync for modules: add `sync = true` to `MMT.NewModule{...}` and the module gets
   a "Sync to team" button in the bottom right of its settings page and `/mmt sync <name>`.
   Only `M.db` is sent (never `M.store`). Optional: `syncExclude = { "key", ... }` for

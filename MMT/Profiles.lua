@@ -659,6 +659,81 @@ function ns.ExportCoreSettings(withModules)
         look = ns.ExportLook(), positions = ns.ModulePositions and ns.ModulePositions() or nil })
 end
 
+---------------------------------------------------------------------------
+-- Sync of one core settings page ("Sync to team" on each core page): only the
+-- parts of the profile that page edits. A part is a whole section of ns.db
+-- (replaced, so removed entries go too), { section, keys = {...} } (only those
+-- keys) or { section, except = {...} } (every key but those).
+---------------------------------------------------------------------------
+local FOLLOW_KEYS = { "followCheck", "followWarn", "followSound", "followIgnoreInstance", "followIgnoreCombat", "followCombatDelay" }
+ns.PAGE_SYNC = {
+    team        = { title = "Team", parts = { "team", "privacy", "comm",
+                    { "invites", keys = { "auto", "autoDelay", "retries", "raid" } } } },
+    roles       = { title = "Roles", parts = { "roles" } },
+    xp          = { title = "Info Window", parts = { { "xp", except = FOLLOW_KEYS }, { "ftl", keys = { "crownSide" } } } },
+    alerts      = { title = "Alerts", parts = { "warn", "cc", { "xp", keys = FOLLOW_KEYS } } },
+    ftl         = { title = "FTL", parts = { { "ftl", except = { "crownSide" } } } },
+    automations = { title = "Automations", parts = { "gossip", "taxi", "mount", "death", "shiftBypass", "npcReplay", "camera", "distance",
+                    { "invites", keys = { "friends", "bnet", "guild", "team", "whisper", "keyword" } } } },
+    trade       = { title = "Trade / Mail / Vendor", parts = { "trade", "merchant", "mail", "gbank", "exclusions", "exclusionAllColumns" } },
+}
+
+local function Has(list, k) for _, v in ipairs(list) do if v == k then return true end end return false end
+
+-- { whole = { [section] = value }, keys = { [section] = { [key] = value } } }
+function ns.ExportPageSettings(page)
+    local spec = ns.PAGE_SYNC[page]
+    if not (spec and ns.db) then return nil end
+    local out = { whole = {}, keys = {} }
+    for _, part in ipairs(spec.parts) do
+        if type(part) == "string" then
+            out.whole[part] = Copy(ns.db[part])
+            if out.whole[part] == nil then out.whole[part] = false end   -- (a cleared option: sent as false)
+        else
+            local sec, src = part[1], ns.db[part[1]]
+            if type(src) == "table" then
+                local t = out.keys[sec] or {}
+                if part.keys then
+                    for _, k in ipairs(part.keys) do t[k] = Copy(src[k]) end
+                else
+                    for k, v in pairs(src) do if not Has(part.except, k) then t[k] = Copy(v) end end
+                end
+                out.keys[sec] = t
+            end
+        end
+    end
+    return out
+end
+
+-- applies what ExportPageSettings sent, only to the parts of that page
+function ns.ImportPageSettings(page, data)
+    local spec = ns.PAGE_SYNC[page]
+    if not (spec and ns.db and type(data) == "table") then return false end
+    local allowed = {}
+    for _, part in ipairs(spec.parts) do
+        if type(part) == "string" then allowed[part] = "whole" else allowed[part[1]] = part end
+    end
+    for sec, v in pairs(type(data.whole) == "table" and data.whole or {}) do
+        if allowed[sec] == "whole" then
+            if v == false and type(ns.defaults[sec]) ~= "boolean" then v = nil end
+            ns.db[sec] = Copy(v)
+        end
+    end
+    for sec, t in pairs(type(data.keys) == "table" and data.keys or {}) do
+        local part = allowed[sec]
+        if type(part) == "table" and type(t) == "table" then
+            ns.db[sec] = type(ns.db[sec]) == "table" and ns.db[sec] or {}
+            for k, v in pairs(t) do
+                if (part.keys and Has(part.keys, k)) or (part.except and not Has(part.except, k)) then ns.db[sec][k] = Copy(v) end
+            end
+        end
+    end
+    MergeDefaults(ns.db, ns.defaults)
+    ns.Fire("PROFILE_CHANGED")
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
 -- the settings window's look (Help > Appearance) and scale: kept per account in MMTDB,
 -- sent along with the profile sync
 function ns.ExportLook()

@@ -237,6 +237,18 @@ local function Intro(page, text)
 end
 ns.ConfigHelpers.Intro = Intro
 
+-- "Sync to team" of a core page (bottom right, like the module pages): sends only
+-- the settings of that page (ns.PAGE_SYNC). Tiles on the right end SYNC_SPACE
+-- above the page bottom to leave room for it.
+local SYNC_SPACE = 32
+local function PageSync(page, key)
+    local spec = ns.PAGE_SYNC and ns.PAGE_SYNC[key]
+    if not spec then return end
+    return UI.SyncButton(page, "Sync to team", function() ns.SendPageSettings(key) end,
+        "Sync " .. spec.title .. " settings",
+        ("Sends only the settings of this page (%s) of your active profile to your group and online team members. Each of them gets a dialog to accept them (or accepts on its own). Other core pages and the modules are not touched; Profiles > Sync to team sends all core settings."):format(spec.title))
+end
+
 -- sub pages of a page as a tab strip at y (below the intro): icons, the chosen one in the
 -- accent colour and underlined. tabs = { { key, label, icon (Interface\Icons\...) }, ... };
 -- returns panels[key] (frames below the strip, height to the page bottom minus reserve), Show(key)
@@ -522,7 +534,8 @@ ns.RegisterPage("team", "Team", function(page)
     UI.Tooltip(keyButton, "Invite the team", "Key binding (also in the game's Key Bindings > MMT). Click, then press a key; right-click clears it.\nInvites the team at once from this client, without the delay, like /mmt invite and middle-click on the Info window.")
 
     -- Privacy (bottom right) -------------------------------------------------------
-    local ptile, P = Tile(page, X2, Y2, TILE_W, BOTTOM_H, "Privacy", "Interface\\Icons\\Ability_Stealth")
+    local ptile, P = Tile(page, X2, Y2, TILE_W, BOTTOM_H - SYNC_SPACE, "Privacy", "Interface\\Icons\\Ability_Stealth")
+    PageSync(page, "team")
     -- "Hide names outside MMT too" hooks other addons' frames at load: switching
     -- it on or off only works fully after a UI reload, so it reloads right away
     local function AskReload(what, apply)
@@ -702,7 +715,8 @@ ns.RegisterPage("roles", "Roles", function(page)
 
     -- Items of the role (right, below) -----------------------------------------------
     local IT_Y = TOP - MEM_H - 8
-    local it, R = Tile(page, RIGHT_X, IT_Y, RIGHT_W, 564 + IT_Y, "Items", "Interface\\Icons\\INV_Crate_01")
+    local it, R = Tile(page, RIGHT_X, IT_Y, RIGHT_W, 564 + IT_Y - SYNC_SPACE, "Items", "Interface\\Icons\\INV_Crate_01")
+    PageSync(page, "roles")
     local ruleList = List(it, RIGHT_IN, 7, 20, function(parent, i)
         local row = CreateFrame("Frame", nil, parent)
         RowBackground(row, i)
@@ -1128,7 +1142,8 @@ ns.RegisterPage("xp", "Info Window", function(page)
     end
 
     -- Miscellaneous ---------------------------------------------------------
-    local mtile, M = Tile(page, X2, Y2, TILE_W, BOTTOM_H, "Miscellaneous", "Interface\\Icons\\INV_Misc_Bag_08")
+    local mtile, M = Tile(page, X2, Y2, TILE_W, BOTTOM_H - SYNC_SPACE, "Miscellaneous", "Interface\\Icons\\INV_Misc_Bag_08")
+    PageSync(page, "xp")
     -- (durability and gold format: the cogwheels of those pieces)
     M:Header("Layer hop")
     local gn, sn = Opt("xp", "layerHopNotify")
@@ -1252,7 +1267,8 @@ ns.RegisterPage("alerts", "Alerts", function(page)
     L:Check("Play sound", Opt("warn", "sound"))
 
     -- Crowd Control (right, full height) -------------------------------------------
-    local ct, R = Tile(page, X2, TOP, TILE_W, FULL_H, "Crowd Control", "Interface\\Icons\\Spell_Nature_Polymorph")
+    local ct, R = Tile(page, X2, TOP, TILE_W, FULL_H - SYNC_SPACE, "Crowd Control", "Interface\\Icons\\Spell_Nature_Polymorph")
+    PageSync(page, "alerts")
     R:Note("Warns when a team character can't move: stunned, feared, incapacitated or rooted. The Info window marks the row orange with the time left.")
     local ge, se = Opt("cc", "enabled")
     R:Check("Check crowd control of team", ge, se,
@@ -1342,7 +1358,8 @@ ns.RegisterPage("ftl", "FTL", function(page)
         .. "settings, not only the macros. Put the macros on each character's bar once (Drag to bar).")
 
     -- right: the macros ---------------------------------------------------
-    local mt, R = Tile(page, TILE_W + TILE_GAP, TOP, TILE_W, FULL_H, "Macros", "Interface\\Icons\\INV_Misc_QuestionMark")
+    local mt, R = Tile(page, TILE_W + TILE_GAP, TOP, TILE_W, FULL_H - SYNC_SPACE, "Macros", "Interface\\Icons\\INV_Misc_QuestionMark")
+    PageSync(page, "ftl")
     local selected = 1
     local status
     local nameBox, bodyBox, preview
@@ -1668,6 +1685,7 @@ ns.RegisterPage("automations", "Automations", function(page)
 
     -- below it, where a fourth tile would go: a pointer to the other pages and the side window
     local O = UI.Column(page, X2 + 8, TOP - GROUP_H - 14, TILE_IN)
+    PageSync(page, "automations")
     O:Note("For automations around trading/vendoring, Looting or Quests, see the respective section in the left navigation.")
     O:Space(4)
     local misc = O:Button("Miscellaneous", function() ns.ToggleAutomationsMisc(page:GetParent()) end)
@@ -2261,7 +2279,7 @@ ns.RegisterPage("trade", "Trade / Mail / Vendor", function(page)
     V:Note("Lists are roles from the Roles page: create e.g. \"Sell\" and \"Keep\" with their items and rules (item, quality, Bind on Equip, item group). The never-sell list wins, greys included.")
 
     -- Trading (top right) ----------------------------------------------------------------
-    local TRADE_H = 42 + UI.ROW + (UI.ROW + 2) + 58 + 64 + 8
+    local TRADE_H = 42 + UI.ROW + (UI.ROW + 2) + 58 + 56 + 8
     local tt, T = Tile(page, X2, TOP, TILE_W, TRADE_H, "Trading", "Interface\\Icons\\INV_Misc_Bag_07")
     local exclBtn = UI.Button(tt, 110, "Exclusion List", function() ns.OpenExclusionList(page:GetParent()) end)
     exclBtn:SetHeight(20)
@@ -2287,12 +2305,12 @@ ns.RegisterPage("trade", "Trade / Mail / Vendor", function(page)
     shareInfo:SetJustifyH("LEFT")
     shareInfo:SetJustifyV("TOP")
     shareInfo:SetTextColor(0.75, 0.75, 0.75)
-    T:Add(shareInfo, 64)
+    T:Add(shareInfo, 56)
 
     -- Bank & Mailing (bottom right) ---------------------------------------------------------
     local BY = TOP - TRADE_H - 8
-    local _, B = Tile(page, X2, BY, TILE_W, 564 + BY, "Bank & Mailing", "Interface\\Icons\\INV_Letter_15")
-    B:Header("Mail")
+    local _, B = Tile(page, X2, BY, TILE_W, 564 + BY - SYNC_SPACE, "Bank & Mailing", "Interface\\Icons\\INV_Letter_15")
+    PageSync(page, "trade")
     local gme, sme = Opt("mail", "enabled")
     B:Check("\"Mail to team\" at the mailbox", gme, sme,
         "Shows the \"MMT Auto-Mailing\" window next to the mailbox: its \"Mail to team\" button sends every item in your bags that another team member's role wants to that member (team order; items your own role wants stay), 12 items per mail. The window lists each mail (to whom, for which role, how many items; a stack counts as one), each can be ticked off, and shows the postage.")

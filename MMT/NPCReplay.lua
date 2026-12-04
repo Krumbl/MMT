@@ -528,7 +528,11 @@ end
 local PreselFor   -- (below) the pre-selected reward of this character for a quest
 function ns.NPCRewardsHandles()
     if ns.IsBypassed() or (GetNumQuestChoices() or 0) <= 1 then return false end
-    if PreselOn() then return PreselFor(Plain(GetQuestID())) ~= nil end
+    if PreselOn() then
+        local q = Plain(GetQuestID())
+        -- a pick, or the team is being asked for one (the answer takes the reward)
+        return PreselFor(q) ~= nil or (q ~= nil and not ns.IsBypassed())
+    end
     return RewardsOn() and not LeaderHere()
 end
 
@@ -597,65 +601,202 @@ end)
 ---------------------------------------------------------------------------
 -- Replay style "Reward Pre-Selection" (PRESEL): right-click a quest reward in
 -- the quest log and pick the team members that take it. Every client keeps the
--- picks (NPCA:<questID>:<index>:<itemID>:<member key>, index 0 = none) in
--- MMTDB.npcPresel; a member turning in that quest takes its reward. One member
--- has one reward per quest.
+-- picks (NPCA:<questID>:<index>:<itemID>:<time>:<member key>, index 0 = none)
+-- in MMTDB.npcPresel; a member turning in that quest takes its reward. One
+-- member has one reward per quest. Every pick carries the server time it was
+-- made: the newer one wins when picks from several clients meet.
+-- Members that miss a change (offline):
+--   * the client that made the change notes them (MMTDB.npcPreselPending) and
+--     whispers them all picks when they come online,
+--   * when someone joins the group, the leader sends all picks to the team,
+--   * a member turning in a quest with a reward choice and no pick asks the
+--     team (NPCAQ:<questID>); clients with picks for it answer (NPCAS:<picks>).
 ---------------------------------------------------------------------------
 local PRESEL_DAYS = 7
 local hooked, menu = {}, nil
 
+local function Now() return (GetServerTime and GetServerTime()) or time() end
 local function Store()
     MMTDB.npcPresel = MMTDB.npcPresel or {}
     return MMTDB.npcPresel
 end
+local function Pending()
+    MMTDB.npcPreselPending = MMTDB.npcPreselPending or {}
+    return MMTDB.npcPreselPending
+end
+local pstats = { synced = 0, asked = 0, answered = 0 }
 
--- the pick of a member for a quest: { i, item } or nil
+-- the pick of a member for a quest: { i, item, t } or nil (a removed pick is
+-- kept as i = 0, so a newer "none" beats an older pick)
 local function Pick(q, key)
     local e = q and Store()[q]
-    return e and e.m and e.m[ns.NormKey(key)]
+    local p = e and e.m and e.m[ns.NormKey(key)]
+    return p and (p.i or 0) > 0 and p or nil
 end
 PreselFor = function(q) return q and Pick(q, ns.PlayerFull()) end
 
 local RefreshOverlays   -- (below)
-local function Assign(q, key, i, item, fromTeam)
-    local st = Store()
-    local nk = ns.NormKey(key)
-    st[q] = st[q] or { m = {} }
-    st[q].t = time()
-    st[q].m[nk] = (i and i > 0) and { i = i, item = item } or nil
-    if next(st[q].m) == nil then st[q] = nil end
-    if not fromTeam then ns.SendToTeam(("NPCA:%d:%d:%d:%s"):format(q, i or 0, item or 0, key), false, "NORMAL") end
+local function Changed()
     if RefreshOverlays then RefreshOverlays() end
     if menu and menu:IsShown() and menu.Fill then menu.Fill() end
 end
 
+-- sets a pick (when it is newer than the one kept); returns true when it changed
+local function Put(q, nk, i, item, t)
+    local st = Store()
+    st[q] = st[q] or { m = {} }
+    local old = st[q].m[nk]
+    if old and (old.t or 0) > t then return false end
+    st[q].m[nk] = { i = i or 0, item = item, t = t }
+    st[q].t = math.max(st[q].t or 0, t)
+    return true
+end
+
+local function Assign(q, key, i, item, fromTeam, t)
+    t = t or Now()
+    if not Put(q, ns.NormKey(key), i, item, t) then return end
+    if not fromTeam then
+        ns.SendToTeam(("NPCA:%d:%d:%d:%d:%s"):format(q, i or 0, item or 0, t, key), false, "NORMAL")
+        -- team members that are offline now get every pick when they come online
+        for _, k in ipairs(ns.SortedMembers()) do
+            if not ns.IsSelf(k) and not ns.IsOnline(k) then Pending()[ns.NormKey(k)] = true end
+        end
+    end
+    Changed()
+end
+
+-- picks as a table to send: { [q] = { [nk] = { i, item, t } } } (only quest q when given)
+local function Picks(q)
+    local out, any = {}, false
+    for qid, e in pairs(Store()) do
+        if not q or qid == q then
+            out[qid] = e.m
+            any = true
+        end
+    end
+    return any and out or nil
+end
+local function SendPicks(target, q)
+    local data = Picks(q)
+    if not data then return false end
+    pstats.synced = pstats.synced + 1
+    ns.SendLong("NPCAS:" .. ns.Serialize(data), target, "NORMAL")
+    return true
+end
+
+local asking   -- { q, t }: this character asked the team for the picks of quest q
+local TakePresel   -- (below)
+
 ns.Listen("TEAM_MESSAGE", function(key, sender, text)
-    local q, i, item, who = text:match("^NPCA:(%d+):(%d+):(%d+):(.+)$")
-    if not q or ns.IsSelf(key) or not (Cfg() and Cfg().enabled) then return end
-    Assign(tonumber(q), who, tonumber(i), tonumber(item) ~= 0 and tonumber(item) or nil, true)
+    if ns.IsSelf(key) or not (Cfg() and Cfg().enabled) then return end
+    local q, i, item, t, who = text:match("^NPCA:(%d+):(%d+):(%d+):(%d+):(.+)$")
+    if not q then q, i, item, who = text:match("^NPCA:(%d+):(%d+):(%d+):(.+)$") end   -- (1.3.12)
+    if q then
+        Assign(tonumber(q), who, tonumber(i), tonumber(item) ~= 0 and tonumber(item) or nil, true, tonumber(t) or Now())
+        return
+    end
+    local aq = tonumber(text:match("^NPCAQ:(%d+)$"))
+    if aq then
+        -- someone turns in quest aq and has no pick: answer with ours for it
+        if Store()[aq] and SendPicks(ns.WhisperTarget(key), aq) then pstats.answered = pstats.answered + 1 end
+        return
+    end
+    local body = text:match("^NPCAS:(.*)$")
+    if body then
+        local ok, data = pcall(ns.Deserialize, body)
+        if not ok or type(data) ~= "table" then return end
+        local n = 0
+        for qid, m in pairs(data) do
+            qid = tonumber(qid)
+            if qid and type(m) == "table" then
+                for nk, p in pairs(m) do
+                    if type(p) == "table" and Put(qid, nk, tonumber(p.i) or 0, tonumber(p.item), tonumber(p.t) or 0) then n = n + 1 end
+                end
+            end
+        end
+        ns.Debug("NPC REPLAY pre-selection: %d pick(s) from %s", n, ns.Repr(key))
+        if n > 0 then Changed() end
+        -- the quest this character waits for: take it now
+        if asking and TakePresel then TakePresel(asking.q) end
+    end
+end)
+
+-- a member that missed picks comes online: send them
+ns.Listen("MEMBER_ONLINE", function(key)
+    local nk = ns.NormKey(key)
+    if not Pending()[nk] then return end
+    Pending()[nk] = nil
+    C_Timer.After(3, function() SendPicks(ns.WhisperTarget(key)) end)
+end)
+
+-- someone joined the group: the leader sends all picks to the team (5 s after
+-- the last change, like the quest sharing)
+local groupGuids, joinToken = nil, 0
+ns.On("GROUP_ROSTER_UPDATE", function()
+    if not IsInGroup() then groupGuids = {} return end
+    local now, added = {}, false
+    for _, unit in ipairs(ns.GroupUnits()) do
+        local guid = Plain(ns.Safe(UnitGUID, unit))
+        if guid then
+            now[guid] = true
+            if groupGuids and not groupGuids[guid] then added = true end
+        end
+    end
+    local first = groupGuids == nil
+    groupGuids = now
+    if first or not added then return end
+    joinToken = joinToken + 1
+    local token = joinToken
+    C_Timer.After(5, function()
+        if token == joinToken and IsInGroup() and Cfg() and Cfg().enabled and ns.IsNoticeLeaderHere() then SendPicks(nil) end
+    end)
 end)
 
 ns.OnLogin(function()
-    local cut = time() - PRESEL_DAYS * 86400
-    for q, e in pairs(Store()) do if (e.t or 0) < cut then Store()[q] = nil end end
+    local cut = Now() - PRESEL_DAYS * 86400
+    for q, e in pairs(Store()) do
+        if (e.t or 0) < cut or type(e.m) ~= "table" then Store()[q] = nil
+        else for nk, p in pairs(e.m) do if p.t == nil then p.t = e.t or 0 end end end
+    end
 end)
 
--- at the NPC: a quest with this character's pick is turned in with that reward
-ns.On("QUEST_COMPLETE", function()
-    if not PreselOn() or ns.IsBypassed() then return end
-    local q = Plain(GetQuestID())
+-- at the NPC: a quest with this character's pick is turned in with that reward;
+-- without one the team is asked first (a pick made while this character was
+-- offline), and only then is the choice left to you
+local ASK_WAIT = 3
+TakePresel = function(q)
+    local here = QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() and Plain(GetQuestID())
+    if not q or here ~= q then return false end
     local p = PreselFor(q)
     local n = GetNumQuestChoices() or 0
-    if not p or n <= 1 then return end
+    if not p or n <= 1 then return false end
+    asking = nil
     local pick
     if p.item then for i = 1, n do if ChoiceItem(i) == p.item then pick = i break end end end
     if not pick and p.i and p.i >= 1 and p.i <= n then pick = p.i end
     if not pick then return end
     local link = GetQuestItemLink and GetQuestItemLink("choice", pick)
     Report("took the pre-selected %s.", link or ("reward " .. pick))
-    Assign(q, ns.PlayerFull(), 0, nil, true)   -- done here (the others keep theirs)
     GetQuestReward(pick)
+    return true
+end
+ns.On("QUEST_COMPLETE", function()
+    if not PreselOn() or ns.IsBypassed() then return end
+    local q = Plain(GetQuestID())
+    if not q or (GetNumQuestChoices() or 0) <= 1 then return end
+    if TakePresel(q) then return end
+    asking = { q = q, t = GetTime() }
+    pstats.asked = pstats.asked + 1
+    ns.SendToTeam("NPCAQ:" .. q, true, "ALERT")
+    C_Timer.After(ASK_WAIT, function()
+        if asking and asking.q == q then
+            asking = nil
+            local still = QuestFrameRewardPanel and QuestFrameRewardPanel:IsShown() and Plain(GetQuestID()) == q
+            if still and not PreselFor(q) then ns.Print("Choose your quest reward (no pre-selection for this character).") end
+        end
+    end)
 end)
+ns.On("QUEST_FINISHED", function() asking = nil end)
 
 -- the quest selected in the quest log
 local function LogQuest()
@@ -849,5 +990,9 @@ function ns.NPCReplayReport(add)
         pre[#pre + 1] = q .. "{" .. table.concat(who, ",") .. "}"
     end
     for _ in pairs(hooked) do nb = nb + 1 end
-    add(("   pre-selection: reward buttons hooked=%d  picks=%s"):format(nb, #pre > 0 and table.concat(pre, " ") or "-"))
+    local pend = {}
+    for nk in pairs(Pending()) do pend[#pend + 1] = ns.Repr(nk) end
+    add(("   pre-selection: reward buttons hooked=%d  syncs sent=%d asked=%d answered=%d  waiting to send to=[%s]  asking=%s  picks=%s"):format(
+        nb, pstats.synced, pstats.asked, pstats.answered, table.concat(pend, ","), asking and tostring(asking.q) or "no",
+        #pre > 0 and table.concat(pre, " ") or "-"))
 end

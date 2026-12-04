@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.12: core addon (MMT) plus optional modules (MMT_*).
+Version 1.3.13: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -588,7 +588,10 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     Reward Pre-Selection: right-click a quest reward in the quest log and tick the team
     members that take it (one reward per member and quest; the names show under the
     reward). The picks go to the team (NPCA) and stay up to 7 days; a member turning in
-    that quest takes its reward. With another style or NPC Replay off the right-click
+    that quest takes its reward. Members offline at the time: the client that made the
+    pick sends them all picks when they come online, the leader sends all picks when
+    someone joins the group, and a member at a reward choice without a pick asks the team
+    (NPCAQ / NPCAS) and waits 3 seconds for the answer before leaving the choice to you. With another style or NPC Replay off the right-click
     does nothing.
     Full Interaction: record a talk with an NPC on one character and the
     team replays it. Press the key binding "Record an NPC talk" (Key Bindings > MMT) or

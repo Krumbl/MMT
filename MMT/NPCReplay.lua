@@ -968,6 +968,21 @@ ns.OnLogin(function()
     if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", function() C_Timer.After(0, RefreshOverlays) end) end
 end)
 ns.On("QUEST_LOG_UPDATE", function() if PreselOn() then RefreshOverlays() end end)
+
+-- Public, for other addons' quest logs (HUF's classic quest log); _G.MMT is ns:
+--   MMT.REWARD_PRESEL_API          -> 1
+--   MMT.HookRewardButton(button)   the button gets the right-click menu, the
+--       tooltip hint and the names of the members that take it under it. It
+--       needs .type = "choice" and :GetID() = the choice index of the quest
+--       selected in the game's quest log (C_QuestLog.SetSelectedQuest), and must
+--       not sit inside QuestFrame (the NPC's window). Hooking twice is harmless.
+--   MMT.RefreshRewardPresel()      redraw the names (the log shows another quest)
+--   MMT.RewardPreselOn()           true while NPC Replay is on with the style
+--                                  "Reward Pre-Selection"
+ns.REWARD_PRESEL_API = 1
+function ns.HookRewardButton(b) HookButton(b) end
+function ns.RefreshRewardPresel() if RefreshOverlays then RefreshOverlays() end end
+function ns.RewardPreselOn() return PreselOn() and true or false end
 ns.OnRefresh(function() RefreshOverlays() end)
 
 function ns.NPCReplayReport(add)

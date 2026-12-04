@@ -151,6 +151,20 @@ ns.defaults = {
     -- style: FULL (record a whole talk by key / button, the team replays it) | REWARDS
     -- (the leader's quest reward choices go to the team automatically)
     npcReplay = { enabled = true, button = true, style = "FULL", armSeconds = 15, keepSeconds = 60, report = true },
+    -- Whisper-Relay (Whispers.lua, formerly the MMT_Whispers module)
+    whispers = {
+        forward = true,            -- alts send whispers on to the receiver
+        to = "LEADER",             -- LEADER (group leader) | FTL ({FTL}) | CHAR:<team key> | ROLE:<role>
+        informs = true,            -- also what the alts whisper to others
+        bn = false,                -- Battle.net whispers too
+        skipAddon = true,          -- "<DBM> ..." style automatic answers stay on the alt
+        ignore = "",               -- comma separated: whispers containing one stay on the alt
+        relay = true,              -- whispering an alt from the receiver passes it on
+        chatFrame = 1,             -- receiver: ChatFrame<n> (per client: not synced with the page)
+        stamp = true,
+        sound = true,
+        reply = "ALT",             -- R key: ALT (through the alt) | DIRECT (from you) | NONE
+    },
     -- items never traded / mailed by MMT, whatever role wants them:
     -- { { itemID, name, trade = true, mail = true }, ... } (Trade / Mail / Vendor > Exclusion List)
     exclusions = {},
@@ -676,6 +690,7 @@ ns.PAGE_SYNC = {
     alerts      = { title = "Alerts", parts = { "warn", "cc", { "xp", keys = FOLLOW_KEYS } } },
     ftl         = { title = "FTL", parts = { { "ftl", except = { "crownSide" } } } },
     automations = { title = "Automations", parts = { "gossip", "taxi", "mount", "death", "shiftBypass", "npcReplay", "camera", "distance",
+                    { "whispers", except = { "chatFrame", "migrated" } },
                     { "invites", keys = { "friends", "bnet", "guild", "team", "whisper", "keyword" } } } },
     trade       = { title = "Trade / Mail / Vendor", parts = { "trade", "merchant", "mail", "gbank", "exclusions", "exclusionAllColumns" } },
 }

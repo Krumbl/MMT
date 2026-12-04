@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.3.13: core addon (MMT) plus optional modules (MMT_*).
+Version 1.4.0: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -578,6 +578,15 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   "mybox"), camera zoom, distance window (off by default; distance to your target, mostly for hunters
   avoiding the dead zone; font, outline, alignment, size, width and background are in
   "Format window", a small window beside the settings).
+  - "Whisper-Relay" (side window; formerly the MMT_Whispers module by Quiding, inspired by
+    EMA's Talk): whispers your alts get from players outside the team show up on the
+    receiver (group leader, FTL leader, a character or everyone with a role) in the chosen
+    chat window; whisper an alt to answer through it ("@Name text" picks someone else than
+    the last one), R replies through the alt (or straight from you). Options: also what the
+    alts whisper, Battle.net whispers, keep "<...>" automatic answers and whispers with
+    chosen words on the alt, timestamps, sound. `/mmtw test` shows example lines. The old
+    module, if still installed and on, is switched off at login (chat line) and the core
+    part waits for the next /reload. Messages: MWF (same as the module).
   - "NPC Replay" (side window, on), "Replay style" "Full Interaction (keybind)" (default),
     "Quest Rewards only (auto)" or "Reward Pre-Selection"; "Save Replay for" (30-300 s, default 60) is how long a
     recording or reward choice waits. Quest Rewards only: MMT's automations keep working;

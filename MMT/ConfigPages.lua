@@ -1469,10 +1469,11 @@ end)
 -- Automations (formerly OMT)
 ---------------------------------------------------------------------------
 -- Automations > Miscellaneous: camera and distance window in a side window
-local autoMisc, replayWin
+local autoMisc, replayWin, whisperWin
 function ns.ToggleAutomationsMisc(window)
     if autoMisc and autoMisc:IsShown() then autoMisc:Hide() return end
     if replayWin then replayWin:Hide() end
+    if whisperWin then whisperWin:Hide() end
     if not autoMisc then
         local f = CreateFrame("Frame", "MMTAutomationsMiscFrame", window)   -- scales and hides with the settings window
         f:SetFrameStrata(window:GetFrameStrata())
@@ -1516,9 +1517,115 @@ function ns.ToggleAutomationsMisc(window)
 end
 
 -- Automations > NPC Replay: its options in a side window (NPCReplay.lua)
+-- Whisper-Relay (Whispers.lua, formerly the MMT_Whispers module): side window
+function ns.ToggleWhisperWindow(window)
+    if whisperWin and whisperWin:IsShown() then whisperWin:Hide() return end
+    if autoMisc then autoMisc:Hide() end
+    if replayWin then replayWin:Hide() end
+    local W = ns.Whispers
+    local function WOpt(key)
+        return function() return ns.db.whispers[key] end, function(v) ns.db.whispers[key] = v end
+    end
+    if not whisperWin then
+        local f = CreateFrame("Frame", "MMTWhisperRelayFrame", window)
+        f:SetFrameStrata(window:GetFrameStrata())
+        f:SetFrameLevel(window:GetFrameLevel() + 50)
+        f:EnableMouse(true)
+        f:SetClampedToScreen(true)
+        UI.Fill(f, 0.05, 0.05, 0.06, 0.96)
+        UI.Border(f, 0.22, 0.22, 0.24, 1)
+        f.widgets = {}
+        local title = UI.Label(f, "Whisper-Relay", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 16, -14)
+        local close = UI.TextButton(f, "x", function() f:Hide() end, 20)
+        close:SetPoint("TOPRIGHT", -8, -8)
+
+        local C = UI.Column(f, 16, -34, COL_W)
+        C:Note("Whispers your alts get show up on the character you play, and you answer through the alt. Inspired by EMA's Talk module; written by Quiding.")
+        local status = UI.Label(f, "")
+        status:SetTextColor(0.6, 0.8, 1)
+        local function Status(text) status:SetText(text or "") end
+
+        C:Header("Forwarding (on the alts)")
+        C:Check("Forward whispers", WOpt("forward"))
+        local function TargetChoices()
+            local t = { { value = "LEADER", text = "Group leader" }, { value = "FTL", text = "FTL leader ({FTL})" },
+                        { header = true, text = "Character" } }
+            for _, key in ipairs(ns.SortedMembers()) do t[#t + 1] = { value = "CHAR:" .. key, text = ns.FullDisplay(key) } end
+            local roles = ns.SortedRoleNames()
+            if #roles > 0 then
+                t[#t + 1] = { header = true, text = "Everyone with the role" }
+                for _, role in ipairs(roles) do t[#t + 1] = { value = "ROLE:" .. role, text = role } end
+            end
+            local cur, found = ns.db.whispers.to, false
+            for _, c in ipairs(t) do if c.value == cur then found = true end end
+            if not found and cur then table.insert(t, 2, { value = cur, text = (cur:gsub("^%u+:", "")) .. " (not in the team)" }) end
+            return t
+        end
+        local tg, ts = WOpt("to")
+        C:Cycle("Send them to", TargetChoices, tg, function(v) ts(v) Status("Whispers now go to: " .. W.ReceiverNames()) end)
+        C:Check("Also what the alts whisper", WOpt("informs"))
+        C:Check("Battle.net whispers too", WOpt("bn"))
+        C:Check("Keep automatic answers on the alt", WOpt("skipAddon"))
+        C:Note("Keep whispers on the alt that contain (comma separated, Enter):")
+        local ignore = UI.EditBox(f, COL_W, "e.g. wts, boost", function(text, box)
+            ns.db.whispers.ignore = text
+            box:ClearFocus()
+            Status(text ~= "" and ("Ignored: " .. text) or "Nothing ignored.")
+        end)
+        C:Add(ignore, UI.ROW + 4)
+
+        C:Header("On the receiver")
+        local function ChatChoices()
+            local t = {}
+            for i = 1, tonumber(NUM_CHAT_WINDOWS) or 10 do
+                local name = ns.Safe(GetChatWindowInfo, i)
+                if type(name) == "string" and name ~= "" then t[#t + 1] = { value = i, text = i .. ". " .. name } end
+            end
+            if #t == 0 then t[1] = { value = 1, text = "1. General" } end
+            return t
+        end
+        local cg, cs = WOpt("chatFrame")
+        C:Cycle("Chat window", ChatChoices, cg, cs)
+        C:Check("Timestamps", WOpt("stamp"))
+        C:Check("Sound for a whisper", WOpt("sound"))
+        local rg, rs = WOpt("reply")
+        C:Cycle("Reply (R) goes to", {
+            { value = "ALT", text = "The alt (it passes it on)" },
+            { value = "DIRECT", text = "The sender, from you" },
+            { value = "NONE", text = "Don't change it" },
+        }, rg, rs)
+        C:Check("Alts pass my whispers on", WOpt("relay"))
+        C:Space(4)
+        C:Note("Whisper an alt to answer through it. \"@Name text\" (or \"@First Last: text\") picks someone else than the last one.")
+        local test = C:Button("Show example lines", function() W.Test() end)
+        UI.Tooltip(test, "Show example lines", "Two example lines in the chosen chat window (same as /mmtw test).")
+        C:Add(status, 16)
+        f:SetSize(COL_W + 32, -C.y + 12)
+        f:SetScript("OnShow", function(self)
+            for _, w in ipairs(self.widgets) do w.Refresh() end
+            if not ignore:HasFocus() then ignore:SetText(ns.db.whispers.ignore or "") if ignore.UpdatePlaceholder then ignore:UpdatePlaceholder() end end
+            Status(W.Active() and ("Receiver now: " .. W.ReceiverNames()) or "Waiting for a /reload: the old Whispers module still runs.")
+        end)
+        UI.CloseOnEscape(f)
+        whisperWin = f
+    end
+    whisperWin:ClearAllPoints()
+    whisperWin:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+    whisperWin:Show()
+end
+-- /mmtw: the settings window on the Automations page, with the Whisper-Relay window
+function ns.OpenWhisperRelay()
+    if not (MMTConfigFrame and MMTConfigFrame:IsShown()) then ns.ToggleConfig("automations") else ns.ToggleConfig("automations") end
+    C_Timer.After(0, function()
+        if MMTConfigFrame and MMTConfigFrame:IsShown() and not (whisperWin and whisperWin:IsShown()) then ns.ToggleWhisperWindow(MMTConfigFrame) end
+    end)
+end
+
 function ns.ToggleNPCReplayWindow(window)
     if replayWin and replayWin:IsShown() then replayWin:Hide() return end
     if autoMisc then autoMisc:Hide() end
+    if whisperWin then whisperWin:Hide() end
     if not replayWin then
         local f = CreateFrame("Frame", "MMTNPCReplayFrame", window)
         f:SetFrameStrata(window:GetFrameStrata())
@@ -1721,6 +1828,9 @@ ns.RegisterPage("automations", "Automations", function(page)
     UI.Tooltip(misc, "Miscellaneous", "Opens a window beside this one: maximum camera distance and the distance window.")
     O:Space(4)
     local replay = O:Button("NPC Replay", function() ns.ToggleNPCReplayWindow(page:GetParent()) end)
+    O:Space(4)
+    local relay = O:Button("Whisper-Relay", function() ns.ToggleWhisperWindow(page:GetParent()) end)
+    UI.Tooltip(relay, "Whisper-Relay", "Opens a window beside this one: whispers your alts get show up on the character you play, and you answer them through the alt (formerly the Whispers module).")
     UI.Tooltip(replay, "NPC Replay", "Opens a window beside this one: record a talk with an NPC (dialog lines, quests, reward) and have the team replay it, or share only the leader's quest reward choices.")
 end)
 

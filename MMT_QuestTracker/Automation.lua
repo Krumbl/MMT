@@ -616,6 +616,28 @@ function mod.IsQuestWatched(questID)
     return false
 end
 
+-- The focused quest (the game's "super tracked" quest: the map pin and the
+-- arrow), as the game tracker's "Focus" menu entry. 0 / nil: none, or a client
+-- without C_SuperTrack.
+function mod.CanFocus()
+    return C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID and true or false
+end
+
+function mod.FocusedQuest()
+    if not mod.CanFocus() then return nil end
+    local id = C_SuperTrack.GetSuperTrackedQuestID()
+    return (id and id ~= 0) and id or nil
+end
+
+-- Ctrl-click on a quest: focus it; again on the focused quest = no focus
+function mod.ToggleFocus(questID)
+    if not mod.CanFocus() then MMT.Print("This game client has no quest focus.") return end
+    local id = (mod.FocusedQuest() == questID) and 0 or questID
+    local ok, err = pcall(C_SuperTrack.SetSuperTrackedQuestID, id)
+    M:Debug("focus quest %s -> %s %s", tostring(id), tostring(ok), tostring(err or ""))
+    if mod.Redraw then mod.Redraw() end
+end
+
 function mod.ToggleWatch(questID)
     local watched = mod.IsQuestWatched(questID)
     local ok, err = pcall(function()

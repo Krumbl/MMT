@@ -533,6 +533,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   - Quest: click opens it in the quest log. Shift-click works as in the game's tracker:
     with the chat input open it links the quest there, otherwise it stops tracking it
     (tracks it, for a quest that isn't tracked; teammates' quests can only be linked).
+    Ctrl-click focuses it (the game's active quest: map pin and arrow, as "Focus" in the
+    game's menu); the focused quest is marked with a yellow ">", and Ctrl-click on it again
+    removes the focus.
     Shift-right-click abandons it (asks first). Right-click opens the game tracker's own
     quest menu for a tracked quest. A quest that isn't tracked gets a menu with the same
     entries (open in the quest log, track, share in a group, abandon) plus link in chat;

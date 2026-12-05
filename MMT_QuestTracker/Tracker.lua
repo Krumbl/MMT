@@ -11,6 +11,7 @@
 --   Shift + drag                   move the window (unless locked)
 --   quest: click                   open it in the quest log
 --   quest: Shift-click             as the game's tracker: chat input open = link it, else stop tracking
+--   quest: Ctrl-click              focus it (the game's super tracked quest, marked ">"), again = no focus
 --   quest: right-click             quest menu, as the game's tracker (open, stop tracking, share, abandon)
 --   quest: Shift-right-click       abandon it (asks first)
 --   zone:  Ctrl-click              collapse / expand all quests of that zone
@@ -507,6 +508,7 @@ function mod.BuildEntries()
     local cfg = M.db
     local collapsed = Collapsed()
     local timers = cfg.showTimers and mod.QuestTimers() or {}
+    local focused = mod.FocusedQuest()
 
     -- quests: own (log order) first, then quests only teammates have
     local quests, zones, byZone = {}, {}, {}
@@ -602,6 +604,8 @@ function mod.BuildEntries()
                 -- a timed quest: the time left right after the level, so a long title can't push it
                 -- out of sight (red in the last minute)
                 local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. q.title .. suffix
+                -- the focused quest (Ctrl-click, or "Focus" in the game's menu): a yellow mark first
+                if id == focused then text = YELLOW .. ">|r " .. text end
                 Add({ kind = "quest", key = qkey, text = text, indent = 1, collapsible = not ready,
                     collapsed = collapsed[qkey], questID = id, ready = ready, title = q.title, level = q.level, elite = plus ~= "",
                     zone = zone, mine = entry.mine })
@@ -720,6 +724,10 @@ local function RowTooltip(row)
             GameTooltip:AddLine("Click: open in the quest log", 0.5, 0.5, 0.5)
             GameTooltip:AddLine(mod.IsQuestWatched(e.questID) and "Shift-click: link in chat (chat open), else stop tracking"
                 or "Shift-click: link in chat (chat open), else track", 0.5, 0.5, 0.5)
+            if mod.CanFocus() then
+                GameTooltip:AddLine(mod.FocusedQuest() == e.questID and "Ctrl-click: remove the focus"
+                    or "Ctrl-click: focus (map pin and arrow)", 0.5, 0.5, 0.5)
+            end
             GameTooltip:AddLine("Right-click: quest menu", 0.5, 0.5, 0.5)
             GameTooltip:AddLine("Shift-right-click: abandon", 0.5, 0.5, 0.5)
         else
@@ -857,6 +865,11 @@ local function OnRowClick(self, button)
         end
         if button == "LeftButton" and shift then
             ShiftClick(self, e)
+            return
+        end
+        if button == "LeftButton" and ctrl then
+            if e.mine then mod.ToggleFocus(e.questID)
+            else MMT.Print("Only quests in your own log can be focused.") end
             return
         end
         if button == "LeftButton" then
@@ -1348,6 +1361,10 @@ M:Listen("QUESTS_CHANGED", mod.Redraw)
 M:Listen("STATUS_CHANGED", MMT.Coalesce(function() mod.Redraw() end, 0.25))   -- one redraw per burst
 M:Listen("TEAM_CHANGED", mod.Redraw)
 M:On("PARTY_LEADER_CHANGED", function() if MMT.ready then mod.Redraw() end end)   -- lead window only: the lead moved
+-- the focused quest changed (here, the game's menu, the map): move the mark
+if C_SuperTrack then
+    M:On("SUPER_TRACKING_CHANGED", function() if MMT.ready then mod.Redraw() end end)
+end
 MMT.OnLogin(function()
     C_Timer.NewTicker(10, function() if M.enabled then mod.Redraw() end end) -- members going offline
     -- a timed quest: the time left counts down every second

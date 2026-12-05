@@ -42,10 +42,31 @@ f.bg:SetAllPoints()
 f.rows = {}
 f.offset = 0
 
+-- The window is anchored by its top edge, so a list that grows or shrinks
+-- (collapsing a zone, a quest done) only moves the bottom. After a drag the
+-- game anchors a frame by whatever point is nearest (often CENTER), which made
+-- the whole window jump on every height change: re-anchor it by TOPLEFT, or
+-- TOPRIGHT on the right half of the screen (a width change then keeps the
+-- edge nearest the screen side). Offsets are from the screen's bottom left,
+-- in the window's own scale, as GetLeft / GetTop give them.
+function mod.AnchorTop()
+    local left, right, top = f:GetLeft(), f:GetRight(), f:GetTop()
+    if not (left and right and top) then return false end
+    local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+    local point, x = "TOPLEFT", left
+    if (left + right) / 2 > screenW / 2 then point, x = "TOPRIGHT", right end
+    x, top = math.floor(x + 0.5), math.floor(top + 0.5)
+    f:ClearAllPoints()
+    f:SetPoint(point, UIParent, "BOTTOMLEFT", x, top)
+    M.db.point = { point, "BOTTOMLEFT", x, top }
+    return true
+end
 local function SavePosition(self)
     self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint()
-    M.db.point = { point, relPoint, math.floor(x + 0.5), math.floor(y + 0.5) }
+    if not mod.AnchorTop() then
+        local point, _, relPoint, x, y = self:GetPoint()
+        M.db.point = { point, relPoint, math.floor(x + 0.5), math.floor(y + 0.5) }
+    end
 end
 local dragging, dragEnd = false, 0
 f:SetScript("OnDragStart", function(self)
@@ -732,7 +753,8 @@ local function ShowBlizzardMenu(owner, id) return BlizzardClick(owner, id, "Righ
 -- teammate's quest can only be linked.
 local function ShiftClick(owner, e)
     local id = e.questID
-    if e.mine and BlizzardClick(owner, id, "LeftButton") then return end
+    -- (the game's click may have untracked it: read the log on the next frame)
+    if e.mine and BlizzardClick(owner, id, "LeftButton") then mod.ScanNow() return end
     local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
     if chat or not e.mine then
         if ChatEdit_InsertLink then ChatEdit_InsertLink(mod.QuestLink(id, e.title)) end
@@ -1121,6 +1143,10 @@ function mod.Redraw()
         queued = false
         local ok, err = pcall(Draw)
         if not ok then M:Debug("tracker draw error: %s", tostring(err)) end
+        -- a position saved before the top anchor (CENTER and the like): once
+        -- the window is on screen, switch it to the top anchor for good
+        local p = M.db.point
+        if not dragging and f:IsShown() and not (p and tostring(p[1]):find("^TOP")) then mod.AnchorTop() end
         -- the quest item buttons follow their rows (QuestItems.lua; after combat when in it)
         if mod.PlaceQuestItems then
             local ok2, err2 = pcall(mod.PlaceQuestItems)
@@ -1322,7 +1348,9 @@ end, 1))
 MMT.OnLogin(function()
     if MMT.HUFMover then
         local get, set = MMT.HUFPlace(function() return M.db end, "point", f)
-        MMT.HUFMover("questtracker", "Quest tracker", f, function(fr) M.db.point = MMT.PointOf(fr) end,
+        MMT.HUFMover("questtracker", "Quest tracker", f, function(fr)
+                if not mod.AnchorTop() then M.db.point = MMT.PointOf(fr) end
+            end,
             function() return mod.TrackerWanted() end, "QuestTracker", get, set, mod.SetPreview)
         if MMT.HUFScaleGrips then MMT.HUFScaleGrips("questtracker", function() return M.db end, "scale", f, 0.5, 2) end
     end

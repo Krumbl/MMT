@@ -640,7 +640,7 @@ function mod.ToggleWatch(questID)
         if QuestWatch_Update then QuestWatch_Update() end
     end)
     M:Debug("watch %s from tracker (was %s) -> %s %s", tostring(questID), tostring(watched), tostring(ok), tostring(err or ""))
-    mod.ScanSoon()
+    mod.ScanNow()   -- the tracker shows it on the next frame, not after ScanSoon's half second
 end
 
 -- a teammate asks to abandon a quest

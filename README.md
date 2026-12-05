@@ -212,7 +212,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   you are controlling right now, like `/follow {FTL}` or `/assist {FTL}`. Write them on
   the FTL page; MMT turns them into account macros where {FTL} is the leader's name
   ("Drag to bar" puts one on the cursor; macro names have at most 16 characters).
-  Defaults: "FTL Follow" (`/follow {FTL}` + `/focus {FTL}`), "FTL Assist" (`/assist {FTL}`
+  Defaults: "FTL Follow" (`/follow {FOLLOW}` + `/focus {FTL}`; profiles made before
+  {FOLLOW} keep `/follow {FTL}`), "FTL Assist" (`/assist {FTL}`
   + `/focus {FTL}`): the game sets the focus only on a key press or click, so following or
   assisting once after a leader change makes the leader the focus, and `[@focustarget]`
   works. Examples: "Pri: Lesser Heal" =
@@ -234,7 +235,11 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   The game only starts following on a key press on that client, so broadcast the key to
   every window. "Follow key" on the FTL page switches it to "Everyone follows the leader"
   (every character follows the leader directly) or "Party" (the second character
-  follows the leader, everyone else follows the second).
+  follows the leader, everyone else follows the second). In FTL macros, `{FOLLOW}` is
+  the character this one follows under that setting, e.g. `/follow {FOLLOW}` plus your
+  own lines: the line starts at the FTL leader, and `{FOLLOW}` lines are left out on the
+  leader and while the leader isn't in the group. MMT rewrites them when the leader, the
+  group or the setting changes (outside combat, like {FTL}).
   "The leader is also the group leader" (off): when the leader changes, the group leader
   hands the group lead to it. "Leave group / disband" (key binding, `/mmt disband`): on the
   leader the whole team leaves the group, on any other character only that one.

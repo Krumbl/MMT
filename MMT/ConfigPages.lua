@@ -1336,7 +1336,11 @@ ns.RegisterPage("ftl", "FTL", function(page)
         { value = "TRAIN", text = "Follow-Train (in a line)" },
         { value = "LEADER", text = "Everyone follows the leader" },
         { value = "PARTY", text = "Party (the rest follow the second)" },
-    }, gfm, sfm)
+    }, gfm, function(v)
+        sfm(v)
+        -- {FOLLOW} macros follow this setting too
+        if ns.UsesFTLFollow and ns.UsesFTLFollow() then ns.FTLUpdateMacros("follow mode") end
+    end)
     local trainKey = UI.KeyBind(st, 160, "MMT_FOLLOW_TRAIN")
     trainKey:SetPoint("TOPLEFT", st, "TOPLEFT", 8 + 150, L.y)
     local trainLabel = UI.Label(st, "Team follow")
@@ -1448,7 +1452,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
     status = StatusLine(mt)
     status:SetWidth(TILE_IN)
     R:Add(status, UI.ROW)
-    R:Note("Write {FTL} where the leader's name goes. Every client keeps these macros up to date.")
+    R:Note("Write {FTL} where the leader's name goes, {FOLLOW} where the name of the character to follow goes (as the Follow key setting says: in a line, the leader, or Party), e.g. \"/follow {FOLLOW}\". Every client keeps these macros up to date.")
 
     local ftlDep
     page.OnRefresh = function()

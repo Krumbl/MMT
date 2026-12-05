@@ -83,7 +83,7 @@ ns.defaults = {
         crownSide  = "LEFT",    -- LEFT of the name | RIGHT of it
         announce   = true,      -- chat line when the leader changes
         promote    = false,     -- the leader also becomes the group leader
-        followMode = "TRAIN",   -- team follow key: TRAIN (in a line) | LEADER (everyone follows the leader)
+        followMode = "TRAIN",   -- team follow key: TRAIN (in a line) | LEADER (everyone follows the leader) | PARTY (2nd follows the leader, the rest the 2nd)
         macros = {
             { name = "FTL Follow", body = "/follow {FTL}\n/focus {FTL}" },
             { name = "FTL Assist", body = "/assist {FTL}\n/focus {FTL}" },

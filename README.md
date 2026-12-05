@@ -232,7 +232,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the one pressing the key) leads, everybody else follows the character before it.
   The game only starts following on a key press on that client, so broadcast the key to
   every window. "Follow key" on the FTL page switches it to "Everyone follows the leader"
-  (every character follows the leader directly).
+  (every character follows the leader directly) or "Party" (the second character
+  follows the leader, everyone else follows the second).
   "The leader is also the group leader" (off): when the leader changes, the group leader
   hands the group lead to it. "Leave group / disband" (key binding, `/mmt disband`): on the
   leader the whole team leaves the group, on any other character only that one.

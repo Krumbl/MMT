@@ -352,14 +352,28 @@ function MMT_FollowTrain()
             ns.Print("Follow: everyone follows you.")
             return
         end
+        if ns.db.ftl.followMode == "PARTY" then
+            if order[2] then
+                ns.Print("Follow: %s follows you, everyone else follows %s.", ns.ShownName(order[2]), ns.ShownName(order[2]))
+            else
+                ns.Print("Follow: nobody else in the group to follow you.")
+            end
+            return
+        end
         ns.Print("Follow-Train: you lead (%s).", line)
         ns.Debug("follow train: leading %s", line)
         return
     end
     local prev
-    local toLeader = ns.db.ftl.followMode == "LEADER"   -- everyone follows the leader (#45)
+    local mode = ns.db.ftl.followMode
     for i, key in ipairs(order) do
-        if ns.IsSelf(key) then prev = toLeader and (i > 1 and head or nil) or order[i - 1] break end
+        if ns.IsSelf(key) then
+            if i == 1 then break end
+            if mode == "LEADER" then prev = head                        -- everyone follows the leader (#45)
+            elseif mode == "PARTY" then prev = i == 2 and head or order[2] -- the second follows the leader, the rest the second
+            else prev = order[i - 1] end                                -- Follow-Train
+            break
+        end
     end
     if not prev then
         ns.Print("Follow-Train: this character isn't in the group with the train.")
@@ -370,7 +384,7 @@ function MMT_FollowTrain()
     ns.Debug("follow train: %s follows %s (%s) -> %s %s", ns.Repr(me), ns.Repr(prev), tostring(unit), tostring(ok), tostring(err or ""))
     if not ok then ns.Print("Follow-Train: couldn't follow %s.", ns.ShownName(prev)) end
 end
-BINDING_NAME_MMT_FOLLOW_TRAIN = "Team follow (Follow-Train or everyone follows the leader)"
+BINDING_NAME_MMT_FOLLOW_TRAIN = "Team follow (Follow-Train, everyone follows the leader, or party)"
 
 ---------------------------------------------------------------------------
 -- The FTL leader is also the group leader (option ftl.promote, #45): only the

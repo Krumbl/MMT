@@ -2589,7 +2589,7 @@ ns.RegisterPage("profiles", "Profiles", function(page)
     local autoAccept = UI.Check(stile, TILE_IN, "Auto-accept synced settings",
         function() return MMTDB.autoAcceptSync and true or false end,
         function(v) MMTDB.autoAcceptSync = v or nil end,
-        "Settings a team member syncs to this client (core settings and module settings) are applied without the dialog. Only team members can sync. This option belongs to this account (all its characters) and is never synced itself.")
+        "Settings a team member syncs to this client (core settings and module settings) are applied without the dialog. Only syncs from team members are accepted automatically: group members outside the team always get the dialog. This option belongs to this account (all its characters) and is never synced itself.")
     S:Add(autoAccept, UI.ROW)
 
     -- Export / Import (bottom right) ------------------------------------------------------------------

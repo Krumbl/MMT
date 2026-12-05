@@ -705,7 +705,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   transfer starts and a small movable window with a progress bar per incoming transfer
   (parts arrived / total; green when received, red when it stopped), then a dialog to accept it. "Auto-accept
   synced settings" (beside the button) applies core and module settings from team
-  members without the dialog; it is stored per account and never synced.
+  members without the dialog (group members outside the team always get it); it is stored per account and never synced.
   `/mmt sync` also sends which modules are on or off, the settings window's look (Help >
   Appearance) and scale, and with "Use guild channel" and
   every recipient in your guild also the settings of the modules (sync = true; if that

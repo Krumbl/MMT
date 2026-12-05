@@ -465,6 +465,23 @@ local function AllDone(data, members, id)
     return holders > 0 and doneCount == holders, holders
 end
 
+-- shown members with quest data who neither have the quest nor completed it: a
+-- "(Ready)" then shows in yellow, as a warning that not everyone is on it
+local function Missing(data, members, id)
+    local n = 0
+    for _, key in ipairs(members) do
+        local rec = data[key]
+        if rec and not rec.quests[id] and not mod.CompletedBy(key, id) then n = n + 1 end
+    end
+    return n
+end
+
+-- the "(Ready)" suffix: green, or yellow when members are missing (the line has
+-- no room for more text)
+local function ReadyText(missing)
+    return (missing > 0 and YELLOW or GREEN) .. "(Ready)|r"
+end
+
 -- one objective done by every member on the quest (or who completed it)
 local function ObjectiveDone(data, members, id, oi)
     local holders, doneCount = 0, 0
@@ -574,7 +591,8 @@ function mod.BuildEntries()
                 local suffix = ""
                 local ownQ = own[id]
                 local ready = Ready(id)
-                if ready then suffix = "  " .. GREEN .. "(Ready)|r"
+                local missing = (ready and not solo) and Missing(data, members, id) or 0
+                if ready then suffix = "  " .. ReadyText(missing)
                 elseif ownQ and ownQ.state == 1 then suffix = "  " .. GREEN .. "(Ready for you)|r"
                 elseif ownQ and ownQ.state == -1 then suffix = "  " .. RED .. "(Failed)|r" end
                 local lc = LevelColour(q.level, id)
@@ -617,7 +635,9 @@ function mod.BuildEntries()
                         local otext = o and o.text or "Complete the quest"
                         -- done by the whole team: only the objective line, "(Ready)"
                         local oready = o and cfg.objectiveReady and ObjectiveDone(data, members, id, oi)
-                        if oready then otext = GREEN .. otext .. "|r  " .. GREEN .. "(Ready)|r" end
+                        if oready then
+                            otext = GREEN .. otext .. "|r  " .. ReadyText(Missing(data, members, id))
+                        end
                         Add({ kind = "objective", key = okey, text = otext, indent = 2, collapsible = not oready,
                             collapsed = collapsed[okey], questID = id, ready = oready or nil })
                         if not collapsed[okey] and not oready then

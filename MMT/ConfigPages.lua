@@ -1335,12 +1335,13 @@ ns.RegisterPage("ftl", "FTL", function(page)
     L:Cycle("Follow key", {
         { value = "TRAIN", text = "Follow-Train (in a line)" },
         { value = "LEADER", text = "Everyone follows the leader" },
+        { value = "PARTY", text = "Party (the rest follow the second)" },
     }, gfm, sfm)
     local trainKey = UI.KeyBind(st, 160, "MMT_FOLLOW_TRAIN")
     trainKey:SetPoint("TOPLEFT", st, "TOPLEFT", 8 + 150, L.y)
     local trainLabel = UI.Label(st, "Team follow")
     trainLabel:SetPoint("TOPLEFT", st, "TOPLEFT", 8, L.y - 4)
-    UI.Tooltip(trainKey, "Team follow", "Follow-Train: the characters follow each other in a line in the order of the team list, starting with the leader. Everyone follows the leader: every character follows the leader directly.\n\nClick, then press the key; right-click clears it. The key must reach every window (key broadcasting): WoW lets a character start following only on a key press on its own client. With key broadcasting the train starts at the FTL leader (the character you play).")
+    UI.Tooltip(trainKey, "Team follow", "Follow-Train: the characters follow each other in a line in the order of the team list, starting with the leader. Everyone follows the leader: every character follows the leader directly. Party: the second character follows the leader, everyone else follows the second.\n\nClick, then press the key; right-click clears it. The key must reach every window (key broadcasting): WoW lets a character start following only on a key press on its own client. With key broadcasting the train starts at the FTL leader (the character you play).")
     L:Space(UI.ROW + 2)
     local leaveKey = UI.KeyBind(st, 160, "MMT_DISBAND")
     leaveKey:SetPoint("TOPLEFT", st, "TOPLEFT", 8 + 150, L.y)
@@ -2589,7 +2590,7 @@ ns.RegisterPage("profiles", "Profiles", function(page)
     local autoAccept = UI.Check(stile, TILE_IN, "Auto-accept synced settings",
         function() return MMTDB.autoAcceptSync and true or false end,
         function(v) MMTDB.autoAcceptSync = v or nil end,
-        "Settings a team member syncs to this client (core settings and module settings) are applied without the dialog. Only team members can sync. This option belongs to this account (all its characters) and is never synced itself.")
+        "Settings a team member syncs to this client (core settings and module settings) are applied without the dialog. Only syncs from team members are accepted automatically: group members outside the team always get the dialog. This option belongs to this account (all its characters) and is never synced itself.")
     S:Add(autoAccept, UI.ROW)
 
     -- Export / Import (bottom right) ------------------------------------------------------------------

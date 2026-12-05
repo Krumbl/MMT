@@ -552,9 +552,11 @@ local function Transfer(nk, key, sender, id, parts, channel)
 end
 
 -- Asks before applying, or applies right away when this client accepts
--- every sync automatically (Profiles page; account-wide, never synced)
-local function AskOrAccept(text, label, accept, decline)
-    if MMTDB.autoAcceptSync then
+-- every sync automatically (Profiles page; account-wide, never synced).
+-- Only a team member's sync (t.key set) is accepted automatically: group
+-- members outside the team always get the dialog.
+local function AskOrAccept(t, text, label, accept, decline)
+    if MMTDB.autoAcceptSync and t.key then
         ns.Print("%s accepted automatically.", label)
         accept()
         return
@@ -613,7 +615,7 @@ local function Complete(t)
         end
         ns.Print("%sReceived|r the module on/off states from %s completely.", OK, Name(t.who))
         Answer(t, "RECV")
-        AskOrAccept(("%s wants to switch your modules on and off as on their client.\n\n%s"):format(t.who, StatesText(states)),
+        AskOrAccept(t, ("%s wants to switch your modules on and off as on their client.\n\n%s"):format(t.who, StatesText(states)),
             ("Module states from %s"):format(Name(t.who)),
             function()
                 local changed, reload, missing = ns.ApplyModuleStates(states)
@@ -645,7 +647,7 @@ local function Complete(t)
         end
         ns.Print("%sReceived|r the %s from %s completely.", OK, label, Name(t.who))
         Answer(t, "RECV")
-        AskOrAccept(("%s wants to share the settings of the core page \"%s\" with you.\n\nAccepting replaces only the settings of that page in your profile \"%s\"."):format(
+        AskOrAccept(t, ("%s wants to share the settings of the core page \"%s\" with you.\n\nAccepting replaces only the settings of that page in your profile \"%s\"."):format(
                 t.who, spec.title, ns.CurrentProfileName()),
             ("%s settings from %s"):format(spec.title, Name(t.who)),
             function()
@@ -687,7 +689,7 @@ local function Complete(t)
         end
         ns.Print("%sReceived|r the %s from %s completely.", OK, label, Name(t.who))
         Answer(t, "RECV")
-        AskOrAccept(("%s wants to share the %s settings with you.\n\nAccepting replaces your %s settings in the profile \"%s\"."):format(
+        AskOrAccept(t, ("%s wants to share the %s settings with you.\n\nAccepting replaces your %s settings in the profile \"%s\"."):format(
                 t.who, m.title, m.title, ns.CurrentProfileName()),
             ("%s settings from %s"):format(m.title, Name(t.who)),
             function()
@@ -713,7 +715,7 @@ local function Complete(t)
     ns.Print("%sReceived|r the %s from %s completely.", OK, label, Name(t.who))
     Answer(t, "RECV")
     -- own dialog instead of Blizzard's StaticPopup (taint)
-    AskOrAccept(("%s wants to share the MMT core settings (profile \"%s\") with you: team, roles, Info window incl. position, automations%s%s%s.\n\nAccepting overwrites them in a profile with that name and makes it your active profile.%s"):format(
+    AskOrAccept(t, ("%s wants to share the MMT core settings (profile \"%s\") with you: team, roles, Info window incl. position, automations%s%s%s.\n\nAccepting overwrites them in a profile with that name and makes it your active profile.%s"):format(
             t.who, name, moduleSettings and ", which modules are on or off, and the settings of the modules"
                 or (states and ", which modules are on or off" or ""),
             positions and ", the window positions of the modules" or "",

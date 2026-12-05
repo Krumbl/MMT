@@ -334,12 +334,26 @@ end
 -- (at a vendor: once selling pauses, MMT.Coalesce)
 mod.ScanSoon = MMT.Coalesce(function() if M.enabled then mod.Scan() end end, 0.5)
 
+-- A quest tracked or untracked (Shift-click, the menu, the quest log) is read
+-- on the next frame instead of after ScanSoon's half second, so the tracker
+-- reacts right away. One read per frame, however many events arrive.
+local scanNextFrame = false
+function mod.ScanNow()
+    if scanNextFrame then return end
+    scanNextFrame = true
+    C_Timer.After(0, function()
+        scanNextFrame = false
+        if M.enabled then mod.Scan() end
+    end)
+end
+
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED",
     "QUEST_REMOVED", "QUEST_TURNED_IN", "UNIT_QUEST_LOG_CHANGED" }) do
     local valid = C_EventUtils and C_EventUtils.IsEventValid
     if not valid or valid(event) then
         M:On(event, function(unit)
             if event == "UNIT_QUEST_LOG_CHANGED" and unit ~= "player" then return end
+            if event == "QUEST_WATCH_LIST_CHANGED" then mod.ScanNow() return end
             mod.ScanSoon()
         end)
     end

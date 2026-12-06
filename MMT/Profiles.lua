@@ -706,7 +706,7 @@ ns.PAGE_SYNC = {
     roles       = { title = "Roles", parts = { "roles" } },
     xp          = { title = "Info Window", parts = { { "xp", except = FOLLOW_KEYS }, { "ftl", keys = { "crownSide" } } } },
     alerts      = { title = "Alerts", parts = { "warn", "cc", { "xp", keys = FOLLOW_KEYS } } },
-    ftl         = { title = "FTL", parts = { { "ftl", except = { "crownSide" } } } },
+    ftl         = { title = "FTL", parts = { { "ftl", except = { "crownSide" } }, "teamWindows" } },
     automations = { title = "Automations", parts = { "gossip", "taxi", "mount", "death", "shiftBypass", "npcReplay", "camera", "distance",
                     { "whispers", except = { "chatFrame", "migrated" } },
                     { "invites", keys = { "friends", "bnet", "guild", "team", "whisper", "keyword" } } } },

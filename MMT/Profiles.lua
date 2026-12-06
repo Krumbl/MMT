@@ -14,12 +14,15 @@ ns.defaults = {
     roles = {},   -- [role name] = { rules = { rule, ... } }
     trade = { enabled = true, shareRoles = {} },   -- shareRoles: [role] = true, shared evenly among its members
 
+    -- where team windows show (TeamWindows.lua): ALL clients | LEAD client only;
+    -- except[id] = ALL | LEAD for single windows (FTL page, gear)
+    teamWindows = { show = "ALL", except = {} },
+
     -- Info window ------------------------------------------------------------
     xp = {
         enabled     = true,
         locked      = false,
         showSelf    = true,
-        leadOnly    = false,     -- shown only on the lead client (FTL leader, else group leader)
         showLevel   = true,
         clickThrough = false,    -- mouse passes through (no mouseover details)
         showRested  = true,
@@ -286,6 +289,21 @@ local function ConvertProfile(p)
     if type(p.xp) == "table" and p.xp.clickThrough == nil and p.xp.locked ~= nil then
         p.xp.clickThrough = p.xp.locked and true or false
     end
+
+    -- MMT 1.3.5 .. 1.4.x: "Lead window only" per window (Info window, Quest Tracker);
+    -- now the team windows setting (TeamWindows.lua): a check box that was on becomes
+    -- an exception "lead client only" for that window
+    local function LeadOnlyToException(tbl, id)
+        if type(tbl) ~= "table" or tbl.leadOnly == nil then return end
+        if tbl.leadOnly then
+            p.teamWindows = type(p.teamWindows) == "table" and p.teamWindows or {}
+            p.teamWindows.except = type(p.teamWindows.except) == "table" and p.teamWindows.except or {}
+            p.teamWindows.except[id] = p.teamWindows.except[id] or "LEAD"
+        end
+        tbl.leadOnly = nil
+    end
+    LeadOnlyToException(p.xp, "xp")
+    LeadOnlyToException(type(p.modules) == "table" and p.modules.QuestTracker, "questtracker")
 
     -- 0.1.1 stored the last name in a "realm" field
     for _, m in pairs(p.team or {}) do

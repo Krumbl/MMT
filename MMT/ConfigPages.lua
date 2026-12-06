@@ -918,8 +918,8 @@ ns.RegisterPage("xp", "Info Window", function(page)
     local bt, B = Tile(page, 0, TOP, TILE_W, TOP_H, "Basics", "Interface\\Icons\\INV_Misc_Gear_01")
     B:Check("Show window", Opt("xp", "enabled"))
     local basicsMark = Mark(bt)
-    local glo, slo = Opt("xp", "leadOnly")
-    B:Check("Lead window only", glo, slo, "Only the lead client shows the window: the FTL leader, else the group leader. The other clients of the team hide it.")
+    local showOn = B:Cycle("Shown on", ns.TeamWindowChoices, ns.TeamWindowOpt("xp"))
+    UI.Tooltip(showOn, "Shown on", "Every client of the team, or only the lead client: the FTL leader, else the group leader. The other clients hide the window.\n\nTeam setting: FTL page, \"Team windows show on\".")
     local glk, slk = Opt("xp", "locked")
     B:Check("Lock position", glk, slk, "Unlocked, Shift + drag or the tab above the window's corner (shown while the mouse is over the window) moves it.")
     local gct, sct = Opt("xp", "clickThrough")
@@ -1329,6 +1329,81 @@ ns.RegisterPage("ftl", "FTL", function(page)
     local gp, sp = Opt("ftl", "promote")
     L:Check("The leader is also the group leader", gp, sp,
         "When the leader changes, the group leader (if it is a team character with MMT) hands the group lead to the new leader. Only the group leader can do that.")
+
+    -- Team windows (TeamWindows.lua): every client or the lead client only; the gear
+    -- opens the exceptions, one dropdown per registered window
+    local twDrop = L:Cycle("Team windows show on", {
+        { value = "ALL", text = "Every client" },
+        { value = "LEAD", text = "Lead client only" },
+    }, function() return ns.db.teamWindows.show end, function(v) ns.SetTeamWindowsShow(v) end)
+    twDrop:SetWidth(L.width - 22)
+    UI.Tooltip(twDrop, "Team windows show on", "Windows like the Info window and the quest tracker, on every client of the team or only on the lead client: the FTL leader, else the group leader, else the first online member. The others hide them.\n\nThe gear: exceptions for single windows.")
+    local twPopup
+    local function TeamWindowExceptions(owner)
+        if twPopup and twPopup:IsShown() then twPopup:Hide() return end
+        if not twPopup then
+            local p = CreateFrame("Frame", nil, UIParent)
+            p:SetFrameStrata("FULLSCREEN_DIALOG")
+            p:SetClampedToScreen(true)
+            p:EnableMouse(true)
+            p:SetWidth(300)
+            p.widgets = {}   -- the dropdowns register here (Refresh on every open)
+            UI.Fill(p, 0.06, 0.06, 0.07, 0.97)
+            UI.Border(p, A[1], A[2], A[3], 0.6)
+            local title = UI.Label(p, "Team windows: exceptions", "GameFontNormal")
+            title:SetPoint("TOPLEFT", 10, -8)
+            local close = UI.TextButton(p, "x", function() p:Hide() end, 18)
+            close:SetPoint("TOPRIGHT", -4, -4)
+            p.rows = {}
+            UI.CloseOnEscape(p)
+            twPopup = p
+        end
+        local p = twPopup
+        -- a dropdown per window (modules can register after the first open)
+        local col = UI.Column(p, 10, -30, 280)
+        for _, w in ipairs(ns.teamWindows) do
+            local row = p.rows[w.id]
+            if not row then
+                row = UI.Dropdown(p, 280, w.label, ns.TeamWindowChoices, ns.TeamWindowOpt(w.id))
+                row:HookScript("OnClick", function()
+                    local list = rawget(_G, "MMTDropdownList")
+                    if list and list:IsShown() then list:SetFrameLevel(p:GetFrameLevel() + 10) end
+                end)
+                p.rows[w.id] = row
+            end
+            col:Add(row, UI.ROW + 2)
+        end
+        if not p.footer then
+            p.footer = UI.Label(p, "Team setting: a window follows it unless it has its own choice here.")
+            p.footer:SetTextColor(0.6, 0.6, 0.6)
+            p.footer:SetWidth(280)
+            p.footer:SetJustifyH("LEFT")
+        end
+        p.footer:ClearAllPoints()
+        p.footer:SetPoint("TOPLEFT", p, "TOPLEFT", 10, col.y - 4)
+        p:SetHeight(-col.y + 4 + (p.footer:GetStringHeight() or 12) + 10)
+        local parent, own = UIParent:GetEffectiveScale(), owner:GetEffectiveScale()
+        p:SetScale((parent > 0) and own / parent or 1)
+        p:SetFrameLevel(owner:GetFrameLevel() + 20)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", owner, "TOPRIGHT", 8, 0)
+        for _, w in ipairs(p.widgets) do if w.Refresh then w.Refresh() end end
+        p:Show()
+    end
+    local twGear = CreateFrame("Button", nil, st)
+    twGear:SetSize(16, 16)
+    twGear:SetPoint("LEFT", twDrop, "RIGHT", 6, 0)
+    twGear.icon = twGear:CreateTexture(nil, "ARTWORK")
+    twGear.icon:SetAllPoints()
+    twGear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+    twGear.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    twGear.icon:SetDesaturated(true)
+    twGear.icon:SetAlpha(0.75)
+    twGear:SetScript("OnClick", function(self) TeamWindowExceptions(self) end)
+    UI.Tooltip(twGear, "Exceptions", "Single windows that show on every client or only on the lead client, whatever the team setting says.")
+    twGear:HookScript("OnEnter", function(self) self.icon:SetDesaturated(false) self.icon:SetAlpha(1) end)
+    twGear:HookScript("OnLeave", function(self) self.icon:SetDesaturated(true) self.icon:SetAlpha(0.75) end)
+    page:HookScript("OnHide", function() if twPopup then twPopup:Hide() end end)
 
     L:Header("Team follow")
     local gfm, sfm = Opt("ftl", "followMode")

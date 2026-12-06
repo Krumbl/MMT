@@ -14,6 +14,7 @@ Modules.lua
 Widgets.lua
 Team.lua
 Comm.lua
+TeamWindows.lua
 Sync.lua
 Layer.lua
 LayerHop.lua

@@ -61,7 +61,7 @@ function ns.SetTeamWindowsShow(mode)
     ns.Fire("LEAD_CHANGED", ns.NoticeLeader and ns.NoticeLeader())
 end
 
--- a dropdown for one window (FTL page gear, a window's own page):
+-- a dropdown for one window (FTL page gear):
 --   col:Cycle("Shown on", ns.TeamWindowChoices(), ns.TeamWindowOpt(id))
 function ns.TeamWindowChoices()
     local shared = (Cfg() and Cfg().show == "LEAD") and "lead client only" or "every client"

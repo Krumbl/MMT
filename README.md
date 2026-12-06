@@ -152,9 +152,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   routes not flown yet use the times that come with MMT (about 880 Classic routes by taxi
   node ID, from the InFlight addon, MIT License), else the first flight shows no time. "/mmt flights" (or "Export flight times" in the cogwheel) lists them all to copy. The settings page has four tiles: Basics, General
   Look & Feel (with a "Fonts, Bars, Scale, Opacity" side window), Column Visibility & Order
-  and Miscellaneous (Layer Hop). "Shown on" (Basics): the team windows setting (FTL page),
-  every client, or only the lead client (the FTL leader, else the group leader, else the
-  first online member); the setting is in the profile, so the other clients hide theirs. Each of
+  and Miscellaneous (Layer Hop). Whether it shows on every client or only on the lead
+  client: "Team windows show on" on the FTL page. Each of
   these is a piece, and so is the name: one order left to right (default: Durability, Free
   bag slots, Currency: Money, Name, Level, Info Cycling, XP / Reputation, Rested XP), the bar behind the whole row. Switch
   pieces on or off (the name is always shown) and drag them into place in the Info Window
@@ -240,7 +239,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   "Team windows show on" (every client): windows such as the Info window and the quest
   tracker show on every client, or only on the lead client (the FTL leader, else the group
   leader, else the first online member); when the lead moves, so do they. The gear next to
-  it sets exceptions for single windows ("Shown on" on a window's own page does the same).
+  it sets exceptions for single windows. The page's "Sync to team" sends it.
   Sending the macros to the team: characters on the same account with the same profile
   already have them; for other accounts use Profiles > Sync to team (`/mmt sync`). Each
   character still needs the macros on an action bar once.
@@ -510,9 +509,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   Zone > [Level] Quest > Objective > one row per team member with their progress
   ("3/8", "done", "completed" when that character already turned it in, "not on quest").
   Elite and group quests show a "+" after the level ([32+]), as in the game's quest log.
-  "Shown on": the team windows setting (FTL page), every client, or only the lead client
-  (the FTL leader, else the group leader, else the first online member); the other clients
-  hide it and keep the Blizzard tracker hidden too.
+  Every client or only the lead client: "Team windows show on" on the FTL page; the
+  clients that hide it keep the Blizzard tracker hidden too.
   A quest done on every character that has it shows only its name with "(Ready)", so
   the tracker gets shorter the more quests are ready to turn in ("(Ready for you)" while
   others still work on it). The same for a single objective: one of several monsters to

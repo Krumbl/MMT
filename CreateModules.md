@@ -249,7 +249,6 @@ M:Listen("LEAD_CHANGED", function() if MMT.ready then Redraw() end end)
 | --- | --- |
 | `MMT.TeamWindow(id, label)` | Registers the window; it gets a row in the exceptions list |
 | `MMT.ShowHere(id)` | `true` if the window shows on this client |
-| `MMT.TeamWindowChoices()`, `MMT.TeamWindowOpt(id)` | Choices and get / set for a "Shown on" dropdown on your own page: `col:Cycle("Shown on", MMT.TeamWindowChoices, MMT.TeamWindowOpt(id))` |
 
 `MMT.HUFMover` with the same `id` shows HUF's unlock box only where the window shows.
 

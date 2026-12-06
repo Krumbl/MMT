@@ -43,8 +43,6 @@ M.Page = function(_, page)
     local QT_H = 42 + 7 * UI.ROW + 10
     local _, L = Tile(T, 0, 0, TILE_W, QT_H, "Quest Tracker", "Interface\\Icons\\INV_Misc_Book_09")
     L:Check("Show quest tracker", Opt("show"))
-    local showOn = L:Cycle("Shown on", MMT.TeamWindowChoices, MMT.TeamWindowOpt("questtracker"))
-    UI.Tooltip(showOn, "Shown on", "Every client of the team, or only the lead client: the FTL leader, else the group leader. On the other clients the tracker is hidden (the Blizzard tracker stays hidden there too).\n\nTeam setting: FTL page, \"Team windows show on\".")
     local ghb, shb = Opt("hideBlizzard")
     L:Check("Hide the Blizzard quest tracker", ghb, shb, "Comes back when you switch this off or disable the module (outside combat).")
     local gho, sho = Opt("hideOthers")

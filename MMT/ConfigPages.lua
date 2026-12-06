@@ -1428,9 +1428,9 @@ ns.RegisterPage("ftl", "FTL", function(page)
     L:Note("- Click the character in the Info window\n- Key binding \"Make this character the leader\" (Esc > Options > Keybindings > MMT (Manage My Team))\n- /mmt leader (this character) or /mmt leader <name>\n- Automatically when you move a character on its own (setting above; not when several start moving at once, or while following, feared or charmed)")
     local current = L:Note("")
     L:Header("Sending the macros to the team")
-    L:Note("Same account and profile: nothing to do. Other accounts: log them in, then click "
-        .. "Profiles > Sync to team (or /mmt sync) here and accept on each client. This sends all core "
-        .. "settings, not only the macros. Put the macros on each character's bar once (Drag to bar).")
+    L:Note("Same account and profile: nothing to do. Other accounts: log them in, then "
+        .. "Profiles > Sync to team (/mmt sync) and accept on each client (sends all core "
+        .. "settings). Put the macros on each bar once (Drag to bar).")
 
     -- right: the macros ---------------------------------------------------
     local mt, R = Tile(page, TILE_W + TILE_GAP, TOP, TILE_W, FULL_H - SYNC_SPACE, "Macros", "Interface\\Icons\\INV_Misc_QuestionMark")

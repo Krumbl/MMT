@@ -11,7 +11,7 @@ local function Opt(key)
 end
 
 M.Page = function(_, page)
-    local TOP = H.Intro(page, "A small box on screen that switches team settings with one click. Left-click: next mode, right-click: back. The change is sent to the whole team.")
+    local TOP = H.Intro(page, "A small box on screen that switches team settings with one click. Left-click: next mode, right-click: back. The change is sent to the whole team: install the module on every account.")
     local _, L = H.Tile(page, 0, TOP, H.TILE_W, 200, "Box", "Interface\\Icons\\INV_Misc_Gear_01")
     local gs, ss = Opt("shown")
     L:Check("Show the box", gs, ss)
@@ -30,5 +30,4 @@ M.Page = function(_, page)
             t.tip)
         if t.tip then R:Note(t.tip) end
     end
-    R:Note("Install the module on every account: a window without it doesn't take over the change.")
 end

@@ -1405,11 +1405,22 @@ ns.RegisterPage("ftl", "FTL", function(page)
 
     L:Header("Team follow")
     local gfm, sfm = Opt("ftl", "followMode")
-    L:Cycle("Follow key", {
+    L:Cycle("Follow mode", {
         { value = "TRAIN", text = "Follow-Train (in a line)" },
         { value = "LEADER", text = "Everyone follows the leader" },
         { value = "PARTY", text = "Party (the rest follow the second)" },
-    }, gfm, function(v) ns.SetFollowMode(v) end)
+    }, gfm, function(v) ns.SetFollowMode(v) end)   -- FOLLOW_MODE_CHANGED refreshes the page
+    -- "/follow {FTL}" in profiles from before {FOLLOW}: changed only when the player clicks
+    local OLD_FOLLOW = "/follow {FTL}"
+    local function OldFollowMacros()
+        local found = {}
+        for _, m in ipairs(ns.db.ftl.macros or {}) do
+            for line in ((m.body or "") .. "\n"):gmatch("(.-)\n") do
+                if ns.Trim(line) == OLD_FOLLOW then found[#found + 1] = m break end
+            end
+        end
+        return found
+    end
     local trainKey = UI.KeyBind(st, 160, "MMT_FOLLOW_TRAIN")
     trainKey:SetPoint("TOPLEFT", st, "TOPLEFT", 8 + 150, L.y)
     local trainLabel = UI.Label(st, "Team follow")
@@ -1520,7 +1531,36 @@ ns.RegisterPage("ftl", "FTL", function(page)
     status = StatusLine(mt)
     status:SetWidth(TILE_IN)
     R:Add(status, UI.ROW)
-    R:Note("Write {FTL} where the leader's name goes, {FOLLOW} where the name of the character to follow goes (as the Follow key setting says: in a line, the leader, or Party), e.g. \"/follow {FOLLOW}\". Every client keeps these macros up to date.")
+    R:Note("Write {FTL} where the leader's name goes, {FOLLOW} where the name of the character to follow goes (as the Follow mode setting says: in a line, the leader, or Party), e.g. \"/follow {FOLLOW}\". Every client keeps these macros up to date.")
+    local followHint = UI.Label(mt, "")
+    followHint:SetWidth(TILE_IN - 104)
+    followHint:SetJustifyH("LEFT")
+    followHint:SetWordWrap(true)
+    R:Add(followHint, 0)
+    local followFix = UI.Button(mt, 96, "Update macro", function()
+        for _, m in ipairs(OldFollowMacros()) do
+            local lines = {}
+            for line in ((m.body or "") .. "\n"):gmatch("(.-)\n") do
+                lines[#lines + 1] = (ns.Trim(line) == OLD_FOLLOW) and "/follow {FOLLOW}" or line
+            end
+            m.body = table.concat(lines, "\n")
+        end
+        ns.FTLUpdateMacros("edit")
+        page.OnRefresh()
+    end)
+    followFix:SetPoint("TOPRIGHT", followHint, "TOPLEFT", TILE_IN, 2)
+    UI.Tooltip(followFix, "Update macro", "Changes \"/follow {FTL}\" to \"/follow {FOLLOW}\" in your FTL macros, so they follow as the Follow mode setting says (in a line, the leader, or Party). Your other macro lines stay as they are. Send it to the team with Sync to team.")
+    local function RefreshFollowHint()
+        local old = OldFollowMacros()
+        local show = #old > 0 and ns.db.ftl.followMode ~= "LEADER"
+        if show then
+            local names = {}
+            for _, m in ipairs(old) do names[#names + 1] = m.name end
+            followHint:SetText("|cffffd100" .. table.concat(names, ", ") .. ": \"/follow {FTL}\" follows the leader, not Follow mode.|r")
+        end
+        followHint:SetShown(show)
+        followFix:SetShown(show)
+    end
 
     local ftlDep
     page.OnRefresh = function()
@@ -1534,6 +1574,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         if not bodyBox.edit:HasFocus() then bodyBox.edit:SetText(m and m.body or "") end
         local leader = ns.FTLLeader()
         current:SetText("Leader now: " .. (leader and (ns.FullDisplay(leader) .. (ns.IsSelf(leader) and " (this character)" or "")) or "nobody yet"))
+        RefreshFollowHint()
     end
     ns.Listen("FTL_LEADER", function() if page:IsVisible() then page.OnRefresh() end end)
     ns.Listen("FOLLOW_MODE_CHANGED", function() if page:IsVisible() then page.OnRefresh() end end)

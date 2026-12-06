@@ -1409,11 +1409,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         { value = "TRAIN", text = "Follow-Train (in a line)" },
         { value = "LEADER", text = "Everyone follows the leader" },
         { value = "PARTY", text = "Party (the rest follow the second)" },
-    }, gfm, function(v)
-        sfm(v)
-        -- {FOLLOW} macros follow this setting too
-        if ns.UsesFTLFollow and ns.UsesFTLFollow() then ns.FTLUpdateMacros("follow mode") end
-    end)
+    }, gfm, function(v) ns.SetFollowMode(v) end)
     local trainKey = UI.KeyBind(st, 160, "MMT_FOLLOW_TRAIN")
     trainKey:SetPoint("TOPLEFT", st, "TOPLEFT", 8 + 150, L.y)
     local trainLabel = UI.Label(st, "Team follow")
@@ -1541,6 +1537,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         current:SetText("Leader now: " .. (leader and (ns.FullDisplay(leader) .. (ns.IsSelf(leader) and " (this character)" or "")) or "nobody yet"))
     end
     ns.Listen("FTL_LEADER", function() if page:IsVisible() then page.OnRefresh() end end)
+    ns.Listen("FOLLOW_MODE_CHANGED", function() if page:IsVisible() then page.OnRefresh() end end)
 end)
 
 ---------------------------------------------------------------------------

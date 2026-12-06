@@ -566,6 +566,18 @@ function mod.BuildEntries()
         for name in pairs(categories) do current[name] = true end
     end
 
+    -- a quest tracked just now (Data.lua): open its zone and the quest, also a
+    -- zone collapsed or hidden automatically; leave a zone focus on another zone
+    for id in pairs(mod.revealQuests) do
+        local entry = quests[id]
+        if entry then
+            collapsed["z:" .. entry.zone], collapsed["q:" .. id] = nil, nil
+            mod.autoOpened[entry.zone] = true
+            if M.store.focusZone and M.store.focusZone ~= entry.zone then M.store.focusZone = nil end
+        end
+    end
+    wipe(mod.revealQuests)
+
     -- focus on one zone (ignored when that zone has no quests any more)
     local focus = M.store.focusZone
     if focus and not byZone[focus] then focus = nil end
@@ -578,7 +590,7 @@ function mod.BuildEntries()
     local sig, shown = {}, {}
     for _, zone in ipairs(zones) do
       sig[#sig + 1] = zone .. ":" .. table.concat(byZone[zone], ",")
-      if (not focus or zone == focus) and (others ~= "hide" or current[zone]) then
+      if (not focus or zone == focus) and (others ~= "hide" or current[zone] or mod.autoOpened[zone]) then
         shown[#shown + 1] = zone
         local zkey = "z:" .. zone
         local zc = mod.ZoneCollapsed(zone)
@@ -1363,7 +1375,13 @@ M:Listen("TEAM_CHANGED", mod.Redraw)
 M:On("PARTY_LEADER_CHANGED", function() if MMT.ready then mod.Redraw() end end)   -- lead window only: the lead moved
 -- the focused quest changed (here, the game's menu, the map): move the mark
 if C_SuperTrack then
-    M:On("SUPER_TRACKING_CHANGED", function() if MMT.ready then mod.Redraw() end end)
+    M:On("SUPER_TRACKING_CHANGED", function()
+        if not MMT.ready then return end
+        -- a quest focused (also from the map or the quest log) is shown, like one tracked just now
+        local id = mod.FocusedQuest()
+        if id then mod.revealQuests[id] = true end
+        mod.Redraw()
+    end)
 end
 MMT.OnLogin(function()
     C_Timer.NewTicker(10, function() if M.enabled then mod.Redraw() end end) -- members going offline

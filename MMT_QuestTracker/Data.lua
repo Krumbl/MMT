@@ -24,6 +24,7 @@ local REQUEST_COOLDOWN = 30
 
 mod.ownOrder = {}     -- own quest IDs in quest log order
 mod.ownWatched = {}   -- [questID] = true for quests you track
+mod.revealQuests = {} -- [questID] = true: tracked just now, to be shown (zone and quest opened)
 
 ---------------------------------------------------------------------------
 -- Encoding
@@ -298,6 +299,12 @@ function mod.Scan(announce)
     local key = MMT.PlayerFull()
     if not key then return end
     local quests, order, watched = mod.ReadQuestLog()
+    -- a quest tracked since the last scan: the tracker shows it (opens its zone, Tracker.lua)
+    if scanned then
+        for id in pairs(watched) do
+            if not mod.ownWatched[id] then mod.revealQuests[id] = true end
+        end
+    end
     mod.ownOrder, mod.ownWatched = order, watched
     local old = (DB()[key] and DB()[key].quests) or {}
     local changes, parts = {}, {}

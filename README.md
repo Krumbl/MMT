@@ -536,7 +536,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     teammates' quests only have link in chat.
   - Zone: Ctrl-click collapses / expands all its quests (only the quest names),
     Ctrl-right-click shows only that zone (again: all zones). The quest log's tracked
-    quests aren't changed by this.
+    quests aren't changed by this. A quest you start tracking is shown: its zone and the
+    quest open, also a zone collapsed or hidden automatically or by a zone focus. So is
+    a quest you focus.
   Order (own tab; by default everything as in the quest log): the zone you are in first;
   the other zones shown, collapsed (open one with its +, until the next zone change) or
   hidden while the zone you are in has quests; zones in quest-log order, nearest first

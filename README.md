@@ -231,8 +231,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   FTL target **cannot change during combat**: WoW only lets addons edit macros outside
   combat, so a change in combat is applied when combat ends.
   Follow-Train: the key binding "Create a Follow-Train" (Key Bindings > MMT, also set on
-  the FTL page) lines the team up in team order: the first character (the FTL leader, else
-  the one pressing the key) leads, everybody else follows the character before it.
+  the FTL page) lines the team up in team order: the first character (the FTL leader, also
+  outside the group, else the one pressing the key) leads, everybody else follows the character before it.
   The game only starts following on a key press on that client, so broadcast the key to
   every window. "Follow mode" on the FTL page switches it to "Everyone follows the leader"
   (every character follows the leader directly) or "Party" (the second character

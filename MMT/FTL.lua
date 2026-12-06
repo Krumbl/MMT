@@ -379,24 +379,27 @@ local function FollowTarget(head, order)
     end
 end
 
--- {FOLLOW} in macros: the line starts at the FTL leader, also one outside the
--- group (/follow works by name there). The key binding starts at its own client instead.
+-- the team members in the group in team order, starting at head; a head outside
+-- the group goes first anyway (/follow works by name there)
+local function FollowLine(head)
+    local order = TrainOrder(head)
+    if not order[1] or ns.NormKey(order[1]) ~= ns.NormKey(head) then table.insert(order, 1, head) end
+    return order
+end
+
+-- {FOLLOW} in macros
 function ns.FTLFollowKey()
     if not (ns.ready and ns.db) then return nil end
     local leader = ns.FTLLeader()
     if not leader or ns.IsSelf(leader) then return nil end
-    local order = TrainOrder(leader)   -- only characters in the group
-    if not order[1] or ns.NormKey(order[1]) ~= ns.NormKey(leader) then table.insert(order, 1, leader) end
-    return FollowTarget(leader, order)
+    return FollowTarget(leader, FollowLine(leader))
 end
 
 function MMT_FollowTrain()
     if not (ns.ready and ns.db) then return end
     local me = ns.PlayerFull()
-    local leader = ns.FTLLeader()
-    local head = me
-    if leader and (ns.IsSelf(leader) or (ns.UnitForMember and ns.UnitForMember(leader))) then head = leader end
-    local order = TrainOrder(head)
+    local head = ns.FTLLeader() or me
+    local order = FollowLine(head)
     local names = {}
     for _, key in ipairs(order) do names[#names + 1] = ns.ShownName(key) end
     local line = table.concat(names, " > ")

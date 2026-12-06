@@ -379,18 +379,14 @@ local function FollowTarget(head, order)
     end
 end
 
--- {FOLLOW} in macros: the line starts at the FTL leader. A leader outside the
--- group heads it by name, then the group in team order (/follow works by name
--- outside a group). The key binding starts at its own client instead.
+-- {FOLLOW} in macros: the line starts at the FTL leader, also one outside the
+-- group (/follow works by name there). The key binding starts at its own client instead.
 function ns.FTLFollowKey()
     if not (ns.ready and ns.db) then return nil end
     local leader = ns.FTLLeader()
     if not leader or ns.IsSelf(leader) then return nil end
-    if ns.UnitForMember and ns.UnitForMember(leader) then
-        return FollowTarget(leader, TrainOrder(leader))
-    end
-    local order = { leader }
-    for _, key in ipairs(TrainOrder(leader)) do order[#order + 1] = key end
+    local order = TrainOrder(leader)   -- only characters in the group
+    if not order[1] or ns.NormKey(order[1]) ~= ns.NormKey(leader) then table.insert(order, 1, leader) end
     return FollowTarget(leader, order)
 end
 

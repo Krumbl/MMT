@@ -1340,7 +1340,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         sfm(v)
         -- {FOLLOW} macros follow this setting too
         if ns.UsesFTLFollow and ns.UsesFTLFollow() then ns.FTLUpdateMacros("follow mode") end
-        if page.OnRefresh then page.OnRefresh() end
+        page.OnRefresh()   -- the "Update macro" note depends on the mode
     end)
     -- "/follow {FTL}" in profiles from before {FOLLOW}: changed only when the player clicks
     local OLD_FOLLOW = "/follow {FTL}"

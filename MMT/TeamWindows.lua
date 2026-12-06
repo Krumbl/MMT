@@ -26,7 +26,6 @@ function ns.TeamWindow(id, label)
     local w = { id = id, label = label or id }
     byId[id] = w
     table.insert(ns.teamWindows, w)
-    ns.Fire("TEAM_WINDOWS_CHANGED")
 end
 
 function ns.IsTeamWindow(id) return byId[id] ~= nil end
@@ -100,7 +99,6 @@ local function CheckLead()
         ns.Fire("LEAD_CHANGED", key)
     end
 end
-ns.CheckLead = CheckLead
 
 ns.Listen("LOGIN", CheckLead)
 ns.Listen("FTL_LEADER", CheckLead)

@@ -14,8 +14,7 @@ ns.defaults = {
     roles = {},   -- [role name] = { rules = { rule, ... } }
     trade = { enabled = true, shareRoles = {} },   -- shareRoles: [role] = true, shared evenly among its members
 
-    -- where team windows show (TeamWindows.lua): ALL clients | LEAD client only;
-    -- except[id] = ALL | LEAD for single windows (FTL page, gear)
+    -- where team windows show: see TeamWindows.lua
     teamWindows = { show = "ALL", except = {} },
 
     -- Info window ------------------------------------------------------------

@@ -250,8 +250,6 @@ M:Listen("LEAD_CHANGED", function() if MMT.ready then Redraw() end end)
 | `MMT.TeamWindow(id, label)` | Registers the window; it gets a row in the exceptions list |
 | `MMT.ShowHere(id)` | `true` if the window shows on this client |
 
-`MMT.HUFMover` with the same `id` shows HUF's unlock box only where the window shows.
-
 ### Info window pieces
 
 A row of the Info window is a line of pieces in the player's order, left to right,

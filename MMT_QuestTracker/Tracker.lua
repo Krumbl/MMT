@@ -235,6 +235,7 @@ local function Hex(r, g, b)
 end
 local GREEN, RED, GREY = Hex(0.35, 1, 0.35), Hex(1, 0.35, 0.35), Hex(0.5, 0.5, 0.5)
 local YELLOW = Hex(1, 0.82, 0)
+local ORANGE = Hex(1, 0.55, 0.15)   -- a quest title: a shown team member doesn't have the quest
 
 ---------------------------------------------------------------------------
 -- Timed quests (showTimers): the time left from your own quest log's timers
@@ -466,8 +467,8 @@ local function AllDone(data, members, id)
     return holders > 0 and doneCount == holders, holders
 end
 
--- shown members with quest data who neither have the quest nor completed it: a
--- "(Ready)" then shows in yellow, as a warning that not everyone is on it
+-- shown members with quest data who neither have the quest nor completed it: the
+-- quest title then shows in orange (the tooltip names them)
 local function Missing(data, members, id)
     local n = 0
     for _, key in ipairs(members) do
@@ -477,11 +478,7 @@ local function Missing(data, members, id)
     return n
 end
 
--- the "(Ready)" suffix: green, or yellow when members are missing (the line has
--- no room for more text)
-local function ReadyText(missing)
-    return (missing > 0 and YELLOW or GREEN) .. "(Ready)|r"
-end
+local READY = GREEN .. "(Ready)|r"
 
 -- one objective done by every member on the quest (or who completed it)
 local function ObjectiveDone(data, members, id, oi)
@@ -605,8 +602,8 @@ function mod.BuildEntries()
                 local suffix = ""
                 local ownQ = own[id]
                 local ready = Ready(id)
-                local missing = (ready and not solo) and Missing(data, members, id) or 0
-                if ready then suffix = "  " .. ReadyText(missing)
+                local missing = (not solo) and Missing(data, members, id) or 0
+                if ready then suffix = "  " .. READY
                 elseif ownQ and ownQ.state == 1 then suffix = "  " .. GREEN .. "(Ready for you)|r"
                 elseif ownQ and ownQ.state == -1 then suffix = "  " .. RED .. "(Failed)|r" end
                 local lc = LevelColour(q.level, id)
@@ -615,7 +612,7 @@ function mod.BuildEntries()
                 local tag = "[" .. (q.level or "?") .. plus .. "]"
                 -- a timed quest: the time left right after the level, so a long title can't push it
                 -- out of sight (red in the last minute)
-                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. q.title .. suffix
+                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. (missing > 0 and (ORANGE .. q.title .. "|r") or q.title) .. suffix
                 -- the focused quest (Ctrl-click, or "Focus" in the game's menu): a yellow mark first
                 if id == focused then text = YELLOW .. ">|r " .. text end
                 Add({ kind = "quest", key = qkey, text = text, indent = 1, collapsible = not ready,
@@ -652,7 +649,7 @@ function mod.BuildEntries()
                         -- done by the whole team: only the objective line, "(Ready)"
                         local oready = o and cfg.objectiveReady and ObjectiveDone(data, members, id, oi)
                         if oready then
-                            otext = GREEN .. otext .. "|r  " .. ReadyText(Missing(data, members, id))
+                            otext = GREEN .. otext .. "|r  " .. READY
                         end
                         Add({ kind = "objective", key = okey, text = otext, indent = 2, collapsible = not oready,
                             collapsed = collapsed[okey], questID = id, ready = oready or nil })

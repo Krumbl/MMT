@@ -336,7 +336,7 @@ end
 ns.UsesFTLFollow = UsesFollow
 
 -- the "Follow key" setting: TRAIN | LEADER | PARTY. From the FTL page and
--- the Quick Settings module; fires FOLLOW_MODE_CHANGED (mode)
+-- modules (MMT.SetFollowMode); fires FOLLOW_MODE_CHANGED (mode)
 ns.FOLLOW_MODES = { "TRAIN", "LEADER", "PARTY" }
 function ns.SetFollowMode(mode)
     if not (ns.db and ns.db.ftl) then return end

@@ -226,6 +226,7 @@ out by the quest item round robin. The reason is shown in the "Gave ... to ..." 
 | --- | --- |
 | `MMT.FTLLeader()` | Team key of the FTL leader (the character you play), or `nil` |
 | `MMT.IsNoticeLeaderHere()` | `true` on the client that should show notes: the FTL leader, else the group leader |
+| `MMT.SetFollowMode(mode)` | Sets "Follow key" (FTL page) here: `"TRAIN"`, `"LEADER"` or `"PARTY"` (`MMT.FOLLOW_MODES`); rewrites `{FOLLOW}` macros. To change it on the team too, send your own message |
 | `MMT.AlertAllowed(kind, key)` | `false` if the same alert for the same member came less than 5 seconds ago |
 
 ### Team windows
@@ -319,6 +320,7 @@ the first time it opens; every open refreshes the values.
 | `TEAM_CHANGED` | | Members added, removed or reordered |
 | `ROLES_CHANGED` | | Roles or their members changed |
 | `FTL_LEADER` | `key` | The FTL leader changed |
+| `FOLLOW_MODE_CHANGED` | `mode` | "Follow key" changed (FTL page or `MMT.SetFollowMode`) |
 | `LEAD_CHANGED` | `key` | The lead client changed (FTL leader, group leader, members online), or the team windows setting |
 | `PROFILE_CHANGED` | | Another profile became active |
 | `LOGIN` | | MMT is ready after login |
@@ -389,7 +391,7 @@ end)
   tags are taken by MMT: XP, XP2, BYE, PING, PONG, SYNC, SYNCHI, SYNCACK, EQREQ, EQD,
   EQS, QNQ, QNA, QNR, QNC, LH, LHGO, LHC, QTREQ, QTS, QTD, QTAB, FOL, CC, TAXI, NOTE, MOUNT,
   DISMOUNT, MOUNTX, DISMOUNTX, DEATH, RELEASE, REVIVE, IBS, IBA, IBC, RMQ, RMA, RMS, DJX, SKM, INVQ, INVA, MWF, NPCR, NPCQ, NPCA, NPCAQ, NPCAS, SIR, LOOT, MPT, FTL, FTLM, SHC,
-  SHQ, STA, STQ, REPW, DISB, VSELL, QTSH, QTJS, QSET, and the prefixes `@L:` and `@F:`.
+  SHQ, STA, STQ, REPW, DISB, VSELL, QTSH, QTJS, and the prefixes `@L:` and `@F:`.
 - **Size:** keep single messages under 250 bytes; use `MMT.SendLong` for more.
 - **Team keys in messages, shown names on screen:** send keys, convert with
   `MMT.ShownName(key)` only when you display them.

@@ -239,7 +239,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   follows the leader, everyone else follows the second). In FTL macros, `{FOLLOW}` is
   the character this one follows under that setting, e.g. `/follow {FOLLOW}` plus your
   own lines: the line starts at the FTL leader, and `{FOLLOW}` lines are left out on the
-  leader; while the leader isn't in the group, `{FOLLOW}` is the leader (like `{FTL}`). MMT rewrites them when the leader, the
+  leader; a leader outside the group still heads the line (by name). MMT rewrites them when the leader, the
   group or the setting changes (outside combat, like {FTL}).
   "The leader is also the group leader" (off): when the leader changes, the group leader
   hands the group lead to it. "Leave group / disband" (key binding, `/mmt disband`): on the

@@ -96,7 +96,7 @@ MMT.AddQuickToggle{
     id = "follow",
     label = "Follow",
     title = "Team follow key",
-    tip = "The FTL page's follow key. Train: each follows the one before. Leader: everyone follows the leader. Party: the second follows the leader, the rest the second.",
+    tip = "Whom each character follows when you press the Team follow key (FTL page) or use a {FOLLOW} macro. Train: each follows the one before it. Leader: everyone follows the leader. Party: the second follows the leader, the rest follow the second.",
     modes = {
         { value = "TRAIN", text = "Train", tip = "In a line: each follows the one before" },
         { value = "LEADER", text = "Leader", tip = "Everyone follows the leader" },

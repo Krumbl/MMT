@@ -28,6 +28,7 @@ M.Page = function(_, page)
             function() return mod.IsToggleOn(t) end,
             function(v) mod.SetToggleOn(t, v) end,
             t.tip)
+        if t.tip then R:Note(t.tip) end
     end
     R:Note("Install the module on every account: a window without it doesn't take over the change.")
 end

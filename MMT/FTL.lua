@@ -73,7 +73,7 @@ function ns.FTLName()
 end
 
 -- the text {FOLLOW} stands for on this client: whom this character follows
--- with the "Follow key" setting (Follow-Train, everyone follows the leader,
+-- with the "Follow mode" setting (Follow-Train, everyone follows the leader,
 -- Party), or nil (the leader itself, no leader in the group, not in a group)
 function ns.FTLFollowName()
     local key = ns.FTLFollowKey and ns.FTLFollowKey()

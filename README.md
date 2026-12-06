@@ -213,7 +213,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the FTL page; MMT turns them into account macros where {FTL} is the leader's name
   ("Drag to bar" puts one on the cursor; macro names have at most 16 characters).
   Defaults: "FTL Follow" (`/follow {FOLLOW}` + `/focus {FTL}`; profiles made before
-  {FOLLOW} keep `/follow {FTL}`), "FTL Assist" (`/assist {FTL}`
+  {FOLLOW} keep `/follow {FTL}`, always the leader; while Follow mode is Train or Party,
+  the Macros tile says so, with an "Update macro" button), "FTL Assist" (`/assist {FTL}`
   + `/focus {FTL}`): the game sets the focus only on a key press or click, so following or
   assisting once after a leader change makes the leader the focus, and `[@focustarget]`
   works. Examples: "Pri: Lesser Heal" =
@@ -233,7 +234,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the FTL page) lines the team up in team order: the first character (the FTL leader, else
   the one pressing the key) leads, everybody else follows the character before it.
   The game only starts following on a key press on that client, so broadcast the key to
-  every window. "Follow key" on the FTL page switches it to "Everyone follows the leader"
+  every window. "Follow mode" on the FTL page switches it to "Everyone follows the leader"
   (every character follows the leader directly) or "Party" (the second character
   follows the leader, everyone else follows the second). In FTL macros, `{FOLLOW}` is
   the character this one follows under that setting, e.g. `/follow {FOLLOW}` plus your

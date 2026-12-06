@@ -1040,10 +1040,10 @@ local function MaxQuests()
     return MAX_QUESTS or 25
 end
 
--- on, and on this client (option leadOnly: only the lead client, see MMT.IsNoticeLeaderHere)
+-- on, and on this client (team windows setting, MMT TeamWindows.lua)
+MMT.TeamWindow("questtracker", "Quest tracker")
 function mod.TrackerWanted()
-    local cfg = M.db
-    return M.enabled and cfg.show and not (cfg.leadOnly and not MMT.IsNoticeLeaderHere())
+    return M.enabled and M.db.show and MMT.ShowHere("questtracker")
 end
 
 local function Draw()
@@ -1372,7 +1372,7 @@ end)
 M:Listen("QUESTS_CHANGED", mod.Redraw)
 M:Listen("STATUS_CHANGED", MMT.Coalesce(function() mod.Redraw() end, 0.25))   -- one redraw per burst
 M:Listen("TEAM_CHANGED", mod.Redraw)
-M:On("PARTY_LEADER_CHANGED", function() if MMT.ready then mod.Redraw() end end)   -- lead window only: the lead moved
+M:Listen("LEAD_CHANGED", function() if MMT.ready then mod.Redraw() end end)   -- team windows: the lead moved
 -- the focused quest changed (here, the game's menu, the map): move the mark
 if C_SuperTrack then
     M:On("SUPER_TRACKING_CHANGED", function()

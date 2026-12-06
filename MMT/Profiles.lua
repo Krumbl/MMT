@@ -80,9 +80,9 @@ ns.defaults = {
         crownSide  = "LEFT",    -- LEFT of the name | RIGHT of it
         announce   = true,      -- chat line when the leader changes
         promote    = false,     -- the leader also becomes the group leader
-        followMode = "TRAIN",   -- team follow key: TRAIN (in a line) | LEADER (everyone follows the leader)
+        followMode = "TRAIN",   -- team follow key: TRAIN (in a line) | LEADER (everyone follows the leader) | PARTY (2nd follows the leader, the rest the 2nd)
         macros = {
-            { name = "FTL Follow", body = "/follow {FTL}\n/focus {FTL}" },
+            { name = "FTL Follow", body = "/follow {FOLLOW}\n/focus {FTL}" },   -- {FOLLOW}: as the "Follow mode" setting says
             { name = "FTL Assist", body = "/assist {FTL}\n/focus {FTL}" },
             -- examples for ability macros (names: at most 16 characters)
             { name = "Pri: Lesser Heal", body = "/cast [@{FTL},nodead] Lesser Heal", since = 1 },

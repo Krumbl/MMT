@@ -53,10 +53,8 @@ end
 ---------------------------------------------------------------------------
 -- {FTL} -> name of the leader
 ---------------------------------------------------------------------------
--- the text {FTL} stands for on this client, or nil (no leader known)
-function ns.FTLName()
-    local key = ns.FTLLeader()
-    if not key then return nil end
+-- a team member's name as macros write it ("{FTL} becomes")
+local function MacroName(key)
     local fmt = ns.db.ftl.nameFormat
     -- real names: the game must find the character (privacy settings don't apply)
     if fmt == "FIRST" then return ns.RealFirst(key) end
@@ -67,19 +65,39 @@ function ns.FTLName()
     return ns.RealName(key)
 end
 
+-- the text {FTL} stands for on this client, or nil (no leader known)
+function ns.FTLName()
+    local key = ns.FTLLeader()
+    if not key then return nil end
+    return MacroName(key)
+end
+
+-- the text {FOLLOW} stands for on this client (ns.FTLFollowKey), or nil
+function ns.FTLFollowName()
+    local key = ns.FTLFollowKey()
+    if not key then return nil end
+    return MacroName(key)
+end
+
 -- template -> macro text for this client; second value: true if cut at 255 characters
 function ns.FTLResolve(body)
     local key = ns.FTLLeader()
     local name = ns.FTLName()
     local skip = key and ns.IsSelf(key) and ns.db.ftl.skipSelf
+    local follow
     local lines = {}
     for line in ((body or "") .. "\n"):gmatch("(.-)\n") do
+        local keep = true
         if line:find("{FTL}", 1, true) then
             -- no leader yet, or the leader's own client: leave the line out
-            if name and not skip then lines[#lines + 1] = (line:gsub("{FTL}", (name:gsub("%%", "%%%%")))) end
-        else
-            lines[#lines + 1] = line
+            if name and not skip then line = line:gsub("{FTL}", (name:gsub("%%", "%%%%"))) else keep = false end
         end
+        if keep and line:find("{FOLLOW}", 1, true) then
+            if follow == nil then follow = ns.FTLFollowName() or false end
+            -- nil: this is the leader, or no leader yet
+            if follow then line = line:gsub("{FOLLOW}", (follow:gsub("%%", "%%%%"))) else keep = false end
+        end
+        if keep then lines[#lines + 1] = line end
     end
     local text = table.concat(lines, "\n")
     if #text > 255 then return text:sub(1, 255), true end
@@ -306,8 +324,18 @@ ns.On("PLAYER_REGEN_ENABLED", function()
         if ns.db.ftl.announce then ns.Print("FTL: macros updated after combat.") end
     end
 end)
+-- a macro with {FOLLOW}: its target depends on who is in the group
+local function UsesFollow()
+    for _, m in ipairs(ns.db.ftl.macros or {}) do
+        if (m.body or ""):find("{FOLLOW}", 1, true) then return true end
+    end
+    return false
+end
+ns.UsesFTLFollow = UsesFollow
+
 ns.On("GROUP_ROSTER_UPDATE", function()
-    if ns.db.ftl.enabled and ns.db.ftl.nameFormat == "UNIT" then ns.FTLUpdateMacros("group") end
+    if not (ns.ready and ns.db and ns.db.ftl.enabled) then return end
+    if ns.db.ftl.nameFormat == "UNIT" or UsesFollow() then ns.FTLUpdateMacros("group") end
 end)
 ns.OnLogin(function() C_Timer.After(2, function() ns.FTLUpdateMacros("login") end) end)
 ns.Listen("PROFILE_CHANGED", function() if ns.ready then ns.FTLUpdateMacros("profile") end end)
@@ -337,13 +365,41 @@ local function TrainOrder(head)
     return order
 end
 
+-- whom this character follows: head is where the line starts, order the
+-- team members in the group from head on; returns the team key or nil
+local function FollowTarget(head, order)
+    local mode = ns.db.ftl.followMode
+    for i, key in ipairs(order) do
+        if ns.IsSelf(key) then
+            if i == 1 then return nil end
+            if mode == "LEADER" then return head end
+            if mode == "PARTY" then return i == 2 and head or order[2] end  -- the 2nd follows the leader, the rest the 2nd
+            return order[i - 1]  -- Follow-Train
+        end
+    end
+end
+
+-- the team members in the group in team order, starting at head; a head outside
+-- the group goes first anyway (/follow works by name there)
+local function FollowLine(head)
+    local order = TrainOrder(head)
+    if not order[1] or ns.NormKey(order[1]) ~= ns.NormKey(head) then table.insert(order, 1, head) end
+    return order
+end
+
+-- {FOLLOW} in macros
+function ns.FTLFollowKey()
+    if not (ns.ready and ns.db) then return nil end
+    local leader = ns.FTLLeader()
+    if not leader or ns.IsSelf(leader) then return nil end
+    return FollowTarget(leader, FollowLine(leader))
+end
+
 function MMT_FollowTrain()
     if not (ns.ready and ns.db) then return end
     local me = ns.PlayerFull()
-    local leader = ns.FTLLeader()
-    local head = me
-    if leader and (ns.IsSelf(leader) or (ns.UnitForMember and ns.UnitForMember(leader))) then head = leader end
-    local order = TrainOrder(head)
+    local head = ns.FTLLeader() or me
+    local order = FollowLine(head)
     local names = {}
     for _, key in ipairs(order) do names[#names + 1] = ns.ShownName(key) end
     local line = table.concat(names, " > ")
@@ -352,15 +408,19 @@ function MMT_FollowTrain()
             ns.Print("Follow: everyone follows you.")
             return
         end
+        if ns.db.ftl.followMode == "PARTY" then
+            if order[2] then
+                ns.Print("Follow: %s follows you, everyone else follows %s.", ns.ShownName(order[2]), ns.ShownName(order[2]))
+            else
+                ns.Print("Follow: nobody else in the group to follow you.")
+            end
+            return
+        end
         ns.Print("Follow-Train: you lead (%s).", line)
         ns.Debug("follow train: leading %s", line)
         return
     end
-    local prev
-    local toLeader = ns.db.ftl.followMode == "LEADER"   -- everyone follows the leader (#45)
-    for i, key in ipairs(order) do
-        if ns.IsSelf(key) then prev = toLeader and (i > 1 and head or nil) or order[i - 1] break end
-    end
+    local prev = FollowTarget(head, order)
     if not prev then
         ns.Print("Follow-Train: this character isn't in the group with the train.")
         return
@@ -370,7 +430,7 @@ function MMT_FollowTrain()
     ns.Debug("follow train: %s follows %s (%s) -> %s %s", ns.Repr(me), ns.Repr(prev), tostring(unit), tostring(ok), tostring(err or ""))
     if not ok then ns.Print("Follow-Train: couldn't follow %s.", ns.ShownName(prev)) end
 end
-BINDING_NAME_MMT_FOLLOW_TRAIN = "Team follow (Follow-Train or everyone follows the leader)"
+BINDING_NAME_MMT_FOLLOW_TRAIN = "Team follow (Follow-Train, everyone follows the leader, or party)"
 
 ---------------------------------------------------------------------------
 -- The FTL leader is also the group leader (option ftl.promote, #45): only the

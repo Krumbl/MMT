@@ -212,7 +212,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   you are controlling right now, like `/follow {FTL}` or `/assist {FTL}`. Write them on
   the FTL page; MMT turns them into account macros where {FTL} is the leader's name
   ("Drag to bar" puts one on the cursor; macro names have at most 16 characters).
-  Defaults: "FTL Follow" (`/follow {FTL}` + `/focus {FTL}`), "FTL Assist" (`/assist {FTL}`
+  Defaults: "FTL Follow" (`/follow {FOLLOW}` + `/focus {FTL}`; profiles made before
+  {FOLLOW} keep `/follow {FTL}`, always the leader; while Follow mode is Train or Party,
+  the Macros tile says so, with an "Update macro" button), "FTL Assist" (`/assist {FTL}`
   + `/focus {FTL}`): the game sets the focus only on a key press or click, so following or
   assisting once after a leader change makes the leader the focus, and `[@focustarget]`
   works. Examples: "Pri: Lesser Heal" =
@@ -229,11 +231,16 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   FTL target **cannot change during combat**: WoW only lets addons edit macros outside
   combat, so a change in combat is applied when combat ends.
   Follow-Train: the key binding "Create a Follow-Train" (Key Bindings > MMT, also set on
-  the FTL page) lines the team up in team order: the first character (the FTL leader, else
-  the one pressing the key) leads, everybody else follows the character before it.
+  the FTL page) lines the team up in team order: the first character (the FTL leader, also
+  outside the group, else the one pressing the key) leads, everybody else follows the character before it.
   The game only starts following on a key press on that client, so broadcast the key to
-  every window. "Follow key" on the FTL page switches it to "Everyone follows the leader"
-  (every character follows the leader directly).
+  every window. "Follow mode" on the FTL page switches it to "Everyone follows the leader"
+  (every character follows the leader directly) or "Party" (the second character
+  follows the leader, everyone else follows the second). In FTL macros, `{FOLLOW}` is
+  the character this one follows under that setting, e.g. `/follow {FOLLOW}` plus your
+  own lines: the line starts at the FTL leader, and `{FOLLOW}` lines are left out on the
+  leader; a leader outside the group still heads the line (by name). MMT rewrites them when the leader, the
+  group or the setting changes (outside combat, like {FTL}).
   "The leader is also the group leader" (off): when the leader changes, the group leader
   hands the group lead to it. "Leave group / disband" (key binding, `/mmt disband`): on the
   leader the whole team leaves the group, on any other character only that one.

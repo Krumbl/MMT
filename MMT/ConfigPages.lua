@@ -1342,8 +1342,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         if ns.UsesFTLFollow and ns.UsesFTLFollow() then ns.FTLUpdateMacros("follow mode") end
         if page.OnRefresh then page.OnRefresh() end
     end)
-    -- macros made before {FOLLOW} still say "/follow {FTL}" (follow the leader): say so
-    -- here, and switch them only on a click (nothing changes behind the player's back)
+    -- "/follow {FTL}" in profiles from before {FOLLOW}: changed only when the player clicks
     local OLD_FOLLOW = "/follow {FTL}"
     local function OldFollowMacros()
         local found = {}
@@ -1466,7 +1465,6 @@ ns.RegisterPage("ftl", "FTL", function(page)
     status:SetWidth(TILE_IN)
     R:Add(status, UI.ROW)
     R:Note("Write {FTL} where the leader's name goes, {FOLLOW} where the name of the character to follow goes (as the Follow mode setting says: in a line, the leader, or Party), e.g. \"/follow {FOLLOW}\". Every client keeps these macros up to date.")
-    -- an old "/follow {FTL}" macro while Follow mode isn't "follow the leader": a line and a button
     local followHint = UI.Label(mt, "")
     followHint:SetWidth(TILE_IN - 104)
     followHint:SetJustifyH("LEFT")

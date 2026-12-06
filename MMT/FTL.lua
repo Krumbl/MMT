@@ -72,11 +72,9 @@ function ns.FTLName()
     return MacroName(key)
 end
 
--- the text {FOLLOW} stands for on this client: whom this character follows
--- with the "Follow mode" setting (Follow-Train, everyone follows the leader,
--- Party), or nil (the leader itself, no leader in the group, not in a group)
+-- the text {FOLLOW} stands for on this client (ns.FTLFollowKey), or nil
 function ns.FTLFollowName()
-    local key = ns.FTLFollowKey and ns.FTLFollowKey()
+    local key = ns.FTLFollowKey()
     if not key then return nil end
     return MacroName(key)
 end
@@ -86,7 +84,7 @@ function ns.FTLResolve(body)
     local key = ns.FTLLeader()
     local name = ns.FTLName()
     local skip = key and ns.IsSelf(key) and ns.db.ftl.skipSelf
-    local follow   -- looked up only when a line has {FOLLOW}
+    local follow
     local lines = {}
     for line in ((body or "") .. "\n"):gmatch("(.-)\n") do
         local keep = true
@@ -96,7 +94,7 @@ function ns.FTLResolve(body)
         end
         if keep and line:find("{FOLLOW}", 1, true) then
             if follow == nil then follow = ns.FTLFollowName() or false end
-            -- nobody to follow here (the leader, or the leader isn't in the group): leave the line out
+            -- nil: this is the leader, or no leader yet
             if follow then line = line:gsub("{FOLLOW}", (follow:gsub("%%", "%%%%"))) else keep = false end
         end
         if keep then lines[#lines + 1] = line end
@@ -374,20 +372,20 @@ local function FollowTarget(head, order)
     for i, key in ipairs(order) do
         if ns.IsSelf(key) then
             if i == 1 then return nil end
-            if mode == "LEADER" then return head end                    -- everyone follows the leader (#45)
-            if mode == "PARTY" then return i == 2 and head or order[2] end -- the second follows the leader, the rest the second
-            return order[i - 1]                                         -- Follow-Train
+            if mode == "LEADER" then return head end
+            if mode == "PARTY" then return i == 2 and head or order[2] end  -- the 2nd follows the leader, the rest the 2nd
+            return order[i - 1]  -- Follow-Train
         end
     end
 end
 
--- {FOLLOW} in macros: the line starts at the FTL leader; without a leader in
--- the group there is nobody to follow (the key binding starts it here instead)
+-- {FOLLOW} in macros: the line starts at the FTL leader. A leader outside the
+-- group has no line: then the leader itself, as "/follow {FTL}" does
 function ns.FTLFollowKey()
     if not (ns.ready and ns.db) then return nil end
     local leader = ns.FTLLeader()
     if not leader or ns.IsSelf(leader) then return nil end
-    if not (ns.UnitForMember and ns.UnitForMember(leader)) then return nil end
+    if not (ns.UnitForMember and ns.UnitForMember(leader)) then return leader end
     return FollowTarget(leader, TrainOrder(leader))
 end
 

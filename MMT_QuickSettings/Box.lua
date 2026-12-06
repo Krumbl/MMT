@@ -132,12 +132,11 @@ function mod.Rebuild()
     mod.Refresh()
 end
 
--- on this client? leaderOnly: only on the FTL leader (or while nobody leads)
+-- on this client? (team windows setting: every client or the lead client)
+MMT.TeamWindow("quicksettings", "Quick Settings box")
 local function ShownHere()
     if not (M.enabled and M.db.shown) or shownCount == 0 then return false end
-    if not M.db.leaderOnly then return true end
-    local leader = MMT.FTLLeader and MMT.FTLLeader()
-    return not leader or MMT.IsSelf(leader)
+    return MMT.ShowHere("quicksettings")
 end
 
 function mod.Refresh()
@@ -167,7 +166,7 @@ M.OnDisable = function() box:Hide() end
 M.OnProfileChanged = function() Place() mod.Rebuild() end
 M.OnSyncReceived = function() Place() mod.Rebuild() end
 
-M:Listen("FTL_LEADER", function() mod.Refresh() end)
+M:Listen("LEAD_CHANGED", function() mod.Refresh() end)
 M:Listen("PROFILE_CHANGED", function() mod.Refresh() end)
 M:Listen("LOGIN", function() mod.Refresh() end)
 M:On("PLAYER_REGEN_DISABLED", function() mod.Refresh() end)

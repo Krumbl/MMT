@@ -521,9 +521,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the tracker gets shorter the more quests are ready to turn in ("(Ready for you)" while
   others still work on it). The same for a single objective: one of several monsters to
   kill that every character on the quest has done shows as one line with "(Ready)"
-  ("Collapse objectives the team has done", on by default). A quest title in pink: a
-  shown team member neither has the quest nor completed it (the tooltip names them), so
-  it can still be shared before the others turn it in. A timed quest (escorts, "within
+  ("Collapse objectives the team has done", on by default). A grey "(3/4)" after a
+  quest title: 3 of 4 shown team members have the quest or completed it (the tooltip
+  names who is missing), so it can still be shared before the others turn it in. A timed quest (escorts, "within
   10 minutes") gets a "Time left: 4:58" line, red in the last minute ("Time left of timed
   quests", on by default). With only your character shown, it is a classic tracker: the
   progress right behind each objective, done objectives in green. Item objectives the game

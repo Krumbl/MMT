@@ -235,7 +235,6 @@ local function Hex(r, g, b)
 end
 local GREEN, RED, GREY = Hex(0.35, 1, 0.35), Hex(1, 0.35, 0.35), Hex(0.5, 0.5, 0.5)
 local YELLOW = Hex(1, 0.82, 0)
-local MISSING = Hex(1, 0.45, 0.85)   -- a quest title: a shown team member doesn't have the quest (pink: not one of the level colours)
 
 ---------------------------------------------------------------------------
 -- Timed quests (showTimers): the time left from your own quest log's timers
@@ -467,15 +466,18 @@ local function AllDone(data, members, id)
     return holders > 0 and doneCount == holders, holders
 end
 
--- shown members with quest data who neither have the quest nor completed it: the
--- quest title then shows in pink (the tooltip names them)
-local function Missing(data, members, id)
-    local n = 0
+-- shown members with quest data: how many have the quest (or completed it), of how
+-- many. A grey "(3/4)" after the title while someone is missing it (the tooltip names them)
+local function HaveCount(data, members, id)
+    local have, total = 0, 0
     for _, key in ipairs(members) do
         local rec = data[key]
-        if rec and not rec.quests[id] and not mod.CompletedBy(key, id) then n = n + 1 end
+        if rec then
+            total = total + 1
+            if rec.quests[id] or mod.CompletedBy(key, id) then have = have + 1 end
+        end
     end
-    return n
+    return have, total
 end
 
 local READY = GREEN .. "(Ready)|r"
@@ -602,7 +604,11 @@ function mod.BuildEntries()
                 local suffix = ""
                 local ownQ = own[id]
                 local ready = Ready(id)
-                local missing = (not solo) and Missing(data, members, id) or 0
+                local count = ""
+                if not solo then
+                    local have, total = HaveCount(data, members, id)
+                    if have < total then count = " " .. GREY .. "(" .. have .. "/" .. total .. ")|r" end
+                end
                 if ready then suffix = "  " .. READY
                 elseif ownQ and ownQ.state == 1 then suffix = "  " .. GREEN .. "(Ready for you)|r"
                 elseif ownQ and ownQ.state == -1 then suffix = "  " .. RED .. "(Failed)|r" end
@@ -612,7 +618,7 @@ function mod.BuildEntries()
                 local tag = "[" .. (q.level or "?") .. plus .. "]"
                 -- a timed quest: the time left right after the level, so a long title can't push it
                 -- out of sight (red in the last minute)
-                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. (missing > 0 and (MISSING .. q.title .. "|r") or q.title) .. suffix
+                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. q.title .. count .. suffix
                 -- the focused quest (Ctrl-click, or "Focus" in the game's menu): a yellow mark first
                 if id == focused then text = YELLOW .. ">|r " .. text end
                 Add({ kind = "quest", key = qkey, text = text, indent = 1, collapsible = not ready,

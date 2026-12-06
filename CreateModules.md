@@ -228,6 +228,28 @@ out by the quest item round robin. The reason is shown in the "Gave ... to ..." 
 | `MMT.IsNoticeLeaderHere()` | `true` on the client that should show notes: the FTL leader, else the group leader |
 | `MMT.AlertAllowed(kind, key)` | `false` if the same alert for the same member came less than 5 seconds ago |
 
+### Team windows
+
+A window the team sees once, like the Info window or the quest tracker, can follow the
+player's choice "Team windows show on: every client / lead client only" (FTL page, with
+exceptions per window behind the gear). Register it once, ask before you show it, and
+redraw when the lead moves:
+
+```lua
+MMT.TeamWindow("example", "Example window")   -- id, name in the exceptions list
+
+local function Wanted()
+    return M.enabled and M.db.show and MMT.ShowHere("example")
+end
+
+M:Listen("LEAD_CHANGED", function() if MMT.ready then Redraw() end end)
+```
+
+| Function | Returns |
+| --- | --- |
+| `MMT.TeamWindow(id, label)` | Registers the window; it gets a row in the exceptions list |
+| `MMT.ShowHere(id)` | `true` if the window shows on this client |
+
 ### Info window pieces
 
 A row of the Info window is a line of pieces in the player's order, left to right,
@@ -295,6 +317,7 @@ the first time it opens; every open refreshes the values.
 | `TEAM_CHANGED` | | Members added, removed or reordered |
 | `ROLES_CHANGED` | | Roles or their members changed |
 | `FTL_LEADER` | `key` | The FTL leader changed |
+| `LEAD_CHANGED` | `key` | The lead client changed (FTL leader, group leader, members online), or the team windows setting |
 | `PROFILE_CHANGED` | | Another profile became active |
 | `LOGIN` | | MMT is ready after login |
 

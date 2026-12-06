@@ -115,6 +115,12 @@ function MMT_ExampleHello() if M.enabled then MMT.Print("Hello!") end end
 -- Reload: ReloadUI() is blocked for addons; MMT.UI.AskReload(text, before)
 -- shows a dialog whose secure button runs /reload.
 
+-- Team windows: a window the team sees once follows "Team windows show on"
+-- (FTL page: every client / lead client only, exceptions behind the gear).
+MMT.TeamWindow("example", "Example window")   -- id, name in the list
+local function Wanted() return M.enabled and MMT.ShowHere("example") end
+M:Listen("LEAD_CHANGED", function() --[[ show or hide: Wanted() ]] end)
+
 -- Useful core functions: MMT.Print, M:Debug, MMT.SortedMembers(),
 -- MMT.IsOnline(key), MMT.IsSelf(key), MMT.PlayerFull(),
 -- MMT.UI (widgets), MMT.Listen("PROFILE_CHANGED", fn)

@@ -815,10 +815,10 @@ function ns.XPFadeAlpha()
     return math.max(0, math.min(1, t / FADE, (T - t) / FADE))
 end
 
--- on, and on this client (option xp.leadOnly: only the lead client, see ns.IsNoticeLeaderHere)
+-- on, and on this client (team windows setting, TeamWindows.lua)
+ns.TeamWindow("xp", "Info window")
 local function Wanted()
-    local x = ns.db.xp
-    return x.enabled and not (x.leadOnly and not ns.IsNoticeLeaderHere())
+    return ns.db.xp.enabled and ns.ShowHere("xp")
 end
 
 local function Update()
@@ -1135,7 +1135,7 @@ ns.OnRefresh(HideOtherXP)
 ns.OnLogin(function() C_Timer.NewTicker(0.5, HideOtherXP) end)
 ns.Listen("STATUS_CHANGED", ns.Coalesce(Update, 0.1))   -- bursts (follow spam, many heartbeats): one redraw
 ns.Listen("TEAM_CHANGED", Update)
-ns.On("PARTY_LEADER_CHANGED", function() if ns.ready then Update() end end)   -- lead window only: the lead moved
+ns.Listen("LEAD_CHANGED", function() if ns.ready then Update() end end)   -- team windows: the lead moved
 ns.Listen("PROFILE_CHANGED", function() if ns.ready then Layout() end end)
 ns.OnLogin(function()
     C_Timer.NewTicker(5, Update) -- drops members whose heartbeat stopped, updates phase tags

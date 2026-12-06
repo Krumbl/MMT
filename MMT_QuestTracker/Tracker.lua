@@ -235,7 +235,7 @@ local function Hex(r, g, b)
 end
 local GREEN, RED, GREY = Hex(0.35, 1, 0.35), Hex(1, 0.35, 0.35), Hex(0.5, 0.5, 0.5)
 local YELLOW = Hex(1, 0.82, 0)
-local ORANGE = Hex(1, 0.55, 0.15)   -- a quest title: a shown team member doesn't have the quest
+local MISSING = Hex(1, 0.45, 0.85)   -- a quest title: a shown team member doesn't have the quest (pink: not one of the level colours)
 
 ---------------------------------------------------------------------------
 -- Timed quests (showTimers): the time left from your own quest log's timers
@@ -468,7 +468,7 @@ local function AllDone(data, members, id)
 end
 
 -- shown members with quest data who neither have the quest nor completed it: the
--- quest title then shows in orange (the tooltip names them)
+-- quest title then shows in pink (the tooltip names them)
 local function Missing(data, members, id)
     local n = 0
     for _, key in ipairs(members) do
@@ -612,7 +612,7 @@ function mod.BuildEntries()
                 local tag = "[" .. (q.level or "?") .. plus .. "]"
                 -- a timed quest: the time left right after the level, so a long title can't push it
                 -- out of sight (red in the last minute)
-                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. (missing > 0 and (ORANGE .. q.title .. "|r") or q.title) .. suffix
+                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. (missing > 0 and (MISSING .. q.title .. "|r") or q.title) .. suffix
                 -- the focused quest (Ctrl-click, or "Focus" in the game's menu): a yellow mark first
                 if id == focused then text = YELLOW .. ">|r " .. text end
                 Add({ kind = "quest", key = qkey, text = text, indent = 1, collapsible = not ready,

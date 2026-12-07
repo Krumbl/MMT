@@ -1480,17 +1480,12 @@ ns.RegisterPage("ftl", "FTL", function(page)
     page:HookScript("OnHide", function() if twPopup and twPopup:IsShown() then twPopup:Hide() end end)
 
     L:Header("Team follow")
-    local gfm, sfm = Opt("ftl", "followMode")
+    local gfm = Opt("ftl", "followMode")
     L:Cycle("Follow mode", {
         { value = "TRAIN", text = "Follow-Train (in a line)" },
         { value = "LEADER", text = "Everyone follows the leader" },
         { value = "PARTY", text = "Party (the rest follow the second)" },
-    }, gfm, function(v)
-        sfm(v)
-        -- {FOLLOW} macros follow this setting too
-        if ns.UsesFTLFollow and ns.UsesFTLFollow() then ns.FTLUpdateMacros("follow mode") end
-        page.OnRefresh()   -- the "Update macro" note depends on the mode
-    end)
+    }, gfm, function(v) ns.SetFollowMode(v) end)   -- FOLLOW_MODE_CHANGED refreshes the page
     -- "/follow {FTL}" in profiles from before {FOLLOW}: changed only when the player clicks
     local OLD_FOLLOW = "/follow {FTL}"
     local function OldFollowMacros()
@@ -1658,6 +1653,7 @@ ns.RegisterPage("ftl", "FTL", function(page)
         RefreshFollowHint()
     end
     ns.Listen("FTL_LEADER", function() if page:IsVisible() then page.OnRefresh() end end)
+    ns.Listen("FOLLOW_MODE_CHANGED", function() if page:IsVisible() then page.OnRefresh() end end)
 end)
 
 ---------------------------------------------------------------------------

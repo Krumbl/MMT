@@ -333,6 +333,20 @@ local function UsesFollow()
 end
 ns.UsesFTLFollow = UsesFollow
 
+-- the "Follow mode" setting: TRAIN | LEADER | PARTY. From the FTL page and
+-- modules (MMT.SetFollowMode); fires FOLLOW_MODE_CHANGED (mode)
+ns.FOLLOW_MODES = { "TRAIN", "LEADER", "PARTY" }
+function ns.SetFollowMode(mode)
+    if not (ns.db and ns.db.ftl) then return end
+    local known = false
+    for _, m in ipairs(ns.FOLLOW_MODES) do if m == mode then known = true end end
+    if not known or ns.db.ftl.followMode == mode then return end
+    ns.db.ftl.followMode = mode
+    -- {FOLLOW} macros follow this setting too
+    if UsesFollow() then ns.FTLUpdateMacros("follow mode") end
+    ns.Fire("FOLLOW_MODE_CHANGED", mode)
+end
+
 ns.On("GROUP_ROSTER_UPDATE", function()
     if not (ns.ready and ns.db and ns.db.ftl.enabled) then return end
     if ns.db.ftl.nameFormat == "UNIT" or UsesFollow() then ns.FTLUpdateMacros("group") end

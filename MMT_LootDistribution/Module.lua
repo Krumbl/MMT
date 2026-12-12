@@ -371,6 +371,16 @@ M:On("GROUP_JOINED", function() handledFor = nil CheckGroup() end)
 -- minus what was given to them since their last update
 local given = {}  -- [key] = { count, time }
 
+-- a member the loot questions can reach: heard from lately (MMT.IsOnline), or
+-- connected in our group. A late heartbeat must not make a member in the group
+-- look offline: its stack room and quest needs would never be asked for, and a
+-- full-bagged member with room on a stack would be skipped.
+local function Reachable(key)
+    if MMT.IsOnline(key) then return true end
+    local unit = MMT.UnitForMember and MMT.UnitForMember(key)
+    return unit ~= nil and MMT.Safe(UnitIsConnected, unit) == true
+end
+
 local function FreeSlots(key)
     if MMT.IsSelf(key) then return (MMT.UpdateOwnStatus().free) end
     local s = MMT.status[key]
@@ -687,7 +697,7 @@ local function AskStackRoom(items, done)
     for _, item in ipairs(items) do stackRoom.qty[item.id] = item.qty end
     local waitFor, fromCache = {}, 0
     for _, key in ipairs(MMT.SortedMembers()) do
-        if not MMT.IsSelf(key) and MMT.IsOnline(key) then
+        if not MMT.IsSelf(key) and Reachable(key) then
             local free = FreeSlots(key)
             if free == nil or free <= M.db.reserve then
                 local cached = #items > 0 and CachedStackRoom(key, items)
@@ -879,7 +889,7 @@ local function AskQuestNeed(names, done)
     local id = tostring(math.random(100000, 999999))
     local waitFor = {}
     for _, key in ipairs(MMT.SortedMembers()) do
-        if not MMT.IsSelf(key) and MMT.IsOnline(key) then waitFor[#waitFor + 1] = key end
+        if not MMT.IsSelf(key) and Reachable(key) then waitFor[#waitFor + 1] = key end
     end
     local index = {}
     for i, n in ipairs(names) do index[n] = i end
@@ -1043,7 +1053,7 @@ M:On("GROUP_ROSTER_UPDATE", function()
     C_Timer.After(3, function()
         rosterSoon = false
         for _, key in ipairs(MMT.SortedMembers()) do
-            if not MMT.IsSelf(key) and MMT.IsOnline(key) and not qcache[key] then
+            if not MMT.IsSelf(key) and Reachable(key) and not qcache[key] then
                 RequestCache()
                 return
             end
@@ -1057,7 +1067,7 @@ local function CachedNeed(names)
     local now = GetTime()
     local present = {}
     for _, key in ipairs(MMT.SortedMembers()) do
-        if not MMT.IsSelf(key) and MMT.IsOnline(key) then
+        if not MMT.IsSelf(key) and Reachable(key) then
             local e = qcache[key]
             if not e or now - e.t > CACHE_FRESH then
                 cacheStats.fallbacks = cacheStats.fallbacks + 1

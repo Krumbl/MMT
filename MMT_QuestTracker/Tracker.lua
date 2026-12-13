@@ -7,10 +7,13 @@
 --
 -- Mouse:
 --   +/- at the start of a line     collapse / expand that line (state in M.store.collapsed)
---   [-] / [+] on the header        everything down to the zones / everything open
+--   [-] / [+] on the header        all zones collapsed / all zones open (quests keep their own state)
 --   Shift + drag                   move the window (unless locked)
 --   quest: click                   open it in the quest log
---   quest: Shift-click             link it in chat
+--   quest: Shift-click             as the game's tracker: chat input open = link it, else stop tracking
+--   quest: Ctrl-click              collapse / expand all its objectives (team view)
+--   quest: Alt-click               focus it (the game's super tracked quest, marked ">"), again = no focus
+--   quest: right-click             quest menu, as the game's tracker (open, stop tracking, share, abandon)
 --   quest: Shift-right-click       abandon it (asks first)
 --   zone:  Ctrl-click              collapse / expand all quests of that zone
 --   zone:  Ctrl-right-click        focus the zone (only its quests), again = all zones
@@ -175,13 +178,28 @@ function mod.Toggle(key)
     mod.Redraw()
 end
 
-function mod.SetAllCollapsed(on, zones)
+-- Only the zones: quests collapsed one by one stay collapsed (the header's
+-- [-] / [+]); quests too = everything opened (the settings' "Expand all")
+function mod.SetAllCollapsed(on, zones, quests)
     local c = Collapsed()
-    wipe(c)
+    for key in pairs(c) do
+        if quests or key:find("^z:") then c[key] = nil end
+    end
     mod.ResetAutoOpened()
     if on then for _, z in ipairs(zones or {}) do c["z:" .. z] = true end
-    else mod.autoOpened["*"] = true end   -- "Expand all" opens the automatically collapsed zones too
+    else mod.autoOpened["*"] = true end   -- opens the automatically collapsed zones too
     f.offset = 0
+    mod.Redraw()
+end
+
+-- Ctrl-click on a quest: all its objectives collapsed (only the objective names), or all
+-- open again; the quest itself is opened
+function mod.ToggleQuestObjectives(questID, count)
+    local c = Collapsed()
+    local allClosed = count > 0
+    for oi = 1, count do if not c["o:" .. questID .. ":" .. oi] then allClosed = false end end
+    c["q:" .. questID] = nil
+    for oi = 1, count do c["o:" .. questID .. ":" .. oi] = (not allClosed) or nil end
     mod.Redraw()
 end
 
@@ -443,6 +461,22 @@ local function AllDone(data, members, id)
     return holders > 0 and doneCount == holders, holders
 end
 
+-- shown members with quest data: how many have the quest (or completed it), of how
+-- many. A grey "(3/4)" after the title while someone is missing it (the tooltip names them)
+local function HaveCount(data, members, id)
+    local have, total = 0, 0
+    for _, key in ipairs(members) do
+        local rec = data[key]
+        if rec then
+            total = total + 1
+            if rec.quests[id] or mod.CompletedBy(key, id) then have = have + 1 end
+        end
+    end
+    return have, total
+end
+
+local READY = GREEN .. "(Ready)|r"
+
 -- one objective done by every member on the quest (or who completed it)
 local function ObjectiveDone(data, members, id, oi)
     local holders, doneCount = 0, 0
@@ -468,6 +502,7 @@ function mod.BuildEntries()
     local cfg = M.db
     local collapsed = Collapsed()
     local timers = cfg.showTimers and mod.QuestTimers() or {}
+    local focused = mod.FocusedQuest()
 
     -- quests: own (log order) first, then quests only teammates have
     local quests, zones, byZone = {}, {}, {}
@@ -482,7 +517,9 @@ function mod.BuildEntries()
         local q = own[id]
         if q and (not cfg.onlyWatched or mod.ownWatched[id]) then AddQuest(q, true) end
     end
-    if cfg.teamQuests and not cfg.onlyWatched then
+    -- quests you have but don't track stay out with onlyWatched; quests only
+    -- teammates have aren't in your log, so they still show
+    if cfg.teamQuests then
         local extra = {}
         for _, key in ipairs(members) do
             local rec = not MMT.IsSelf(key) and data[key]
@@ -523,6 +560,18 @@ function mod.BuildEntries()
         for name in pairs(categories) do current[name] = true end
     end
 
+    -- a quest tracked just now (Data.lua): open its zone and the quest, also a
+    -- zone collapsed or hidden automatically; leave a zone focus on another zone
+    for id in pairs(mod.revealQuests) do
+        local entry = quests[id]
+        if entry then
+            collapsed["z:" .. entry.zone], collapsed["q:" .. id] = nil, nil
+            mod.autoOpened[entry.zone] = true
+            if M.store.focusZone and M.store.focusZone ~= entry.zone then M.store.focusZone = nil end
+        end
+    end
+    wipe(mod.revealQuests)
+
     -- focus on one zone (ignored when that zone has no quests any more)
     local focus = M.store.focusZone
     if focus and not byZone[focus] then focus = nil end
@@ -535,7 +584,7 @@ function mod.BuildEntries()
     local sig, shown = {}, {}
     for _, zone in ipairs(zones) do
       sig[#sig + 1] = zone .. ":" .. table.concat(byZone[zone], ",")
-      if (not focus or zone == focus) and (others ~= "hide" or current[zone]) then
+      if (not focus or zone == focus) and (others ~= "hide" or current[zone] or mod.autoOpened[zone]) then
         shown[#shown + 1] = zone
         local zkey = "z:" .. zone
         local zc = mod.ZoneCollapsed(zone)
@@ -550,7 +599,12 @@ function mod.BuildEntries()
                 local suffix = ""
                 local ownQ = own[id]
                 local ready = Ready(id)
-                if ready then suffix = "  " .. GREEN .. "(Ready)|r"
+                local count = ""
+                if not solo then
+                    local have, total = HaveCount(data, members, id)
+                    if have < total then count = " " .. GREY .. "(" .. have .. "/" .. total .. ")|r" end
+                end
+                if ready then suffix = "  " .. READY
                 elseif ownQ and ownQ.state == 1 then suffix = "  " .. GREEN .. "(Ready for you)|r"
                 elseif ownQ and ownQ.state == -1 then suffix = "  " .. RED .. "(Failed)|r" end
                 local lc = LevelColour(q.level, id)
@@ -559,10 +613,12 @@ function mod.BuildEntries()
                 local tag = "[" .. (q.level or "?") .. plus .. "]"
                 -- a timed quest: the time left right after the level, so a long title can't push it
                 -- out of sight (red in the last minute)
-                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. q.title .. suffix
+                local text = (lc and (lc .. tag .. "|r") or tag) .. " " .. q.title .. count .. suffix
+                -- the focused quest (Alt-click, or "Focus" in the game's menu): a yellow mark first
+                if id == focused then text = YELLOW .. ">|r " .. text end
                 Add({ kind = "quest", key = qkey, text = text, indent = 1, collapsible = not ready,
                     collapsed = collapsed[qkey], questID = id, ready = ready, title = q.title, level = q.level, elite = plus ~= "",
-                    zone = zone, mine = entry.mine })
+                    zone = zone, mine = entry.mine, objectives = math.max(#(q.obj or {}), 1) })
                 -- a timed quest: the time left on a line of its own, like an objective (also when ready;
                 -- red in the last minute)
                 if timers[id] and not collapsed[qkey] and not (ownQ and ownQ.state == -1) then
@@ -593,7 +649,7 @@ function mod.BuildEntries()
                         local otext = o and o.text or "Complete the quest"
                         -- done by the whole team: only the objective line, "(Ready)"
                         local oready = o and cfg.objectiveReady and ObjectiveDone(data, members, id, oi)
-                        if oready then otext = GREEN .. otext .. "|r  " .. GREEN .. "(Ready)|r" end
+                        if oready then otext = GREEN .. otext .. "|r  " .. READY end
                         Add({ kind = "objective", key = okey, text = otext, indent = 2, collapsible = not oready,
                             collapsed = collapsed[okey], questID = id, ready = oready or nil })
                         if not collapsed[okey] and not oready then
@@ -674,10 +730,18 @@ local function RowTooltip(row)
         GameTooltip:AddLine(" ")
         if e.mine then
             GameTooltip:AddLine("Click: open in the quest log", 0.5, 0.5, 0.5)
-            GameTooltip:AddLine("Shift-click: link in chat", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine(mod.IsQuestWatched(e.questID) and "Shift-click: link in chat (chat open), else stop tracking"
+                or "Shift-click: link in chat (chat open), else track", 0.5, 0.5, 0.5)
+            if mod.CanFocus() then
+                GameTooltip:AddLine(mod.FocusedQuest() == e.questID and "Alt-click: remove the focus"
+                    or "Alt-click: focus (map pin and arrow)", 0.5, 0.5, 0.5)
+            end
+            GameTooltip:AddLine("Ctrl-click: collapse / expand all its objectives", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine("Right-click: quest menu", 0.5, 0.5, 0.5)
             GameTooltip:AddLine("Shift-right-click: abandon", 0.5, 0.5, 0.5)
         else
             GameTooltip:AddLine("Shift-click: link in chat", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine("Right-click: quest menu", 0.5, 0.5, 0.5)
         end
     elseif e.kind == "zone" then
         GameTooltip:SetText(e.text, 1, 0.82, 0)
@@ -696,11 +760,106 @@ local function RowTooltip(row)
     GameTooltip:Show()
 end
 
+-- Right-click on a quest: the game tracker's own quest menu for tracked quests.
+-- Otherwise (not tracked, teammates' quests, or the game's menu failed) a menu
+-- with the same entries (title, open in the quest log, track / stop tracking,
+-- share, abandon) plus link in chat: the Menu API where the client has it,
+-- else UIDropDownMenu.
+local menuFrame
+
+-- The game's own menu: the quest tracker builds it in OnBlockHeaderClick from
+-- the block's quest ID. Its tracker sits in a hidden frame here, so the menu is
+-- opened through a stand-in whose context menu parent is our row (everything
+-- else reads through to the real tracker). Only for tracked quests: the game's
+-- menu always offers "Stop tracking".
+local function BlizzardClick(owner, id, button)
+    local tracker = rawget(_G, "QuestObjectiveTracker")
+    if not (tracker and type(tracker.OnBlockHeaderClick) == "function") then return false end
+    if not mod.IsQuestWatched(id) then return false end
+    if button == "RightButton" and not MenuUtil then return false end
+    local proxy = setmetatable({ GetContextMenuParent = function() return owner end }, { __index = tracker })
+    local ok, err = pcall(tracker.OnBlockHeaderClick, proxy, { id = id, questID = id }, button)
+    M:Debug("blizzard quest click %s %s -> %s %s", tostring(id), tostring(button), tostring(ok), tostring(err or ""))
+    return ok
+end
+local function ShowBlizzardMenu(owner, id) return BlizzardClick(owner, id, "RightButton") end
+
+-- Shift-click, as the game's tracker: with the chat input open the quest is
+-- linked there, otherwise it stops being tracked. The link is our own (the
+-- game's click inserts only the title on Forever). Untracking goes through the
+-- game's own click; a quest that isn't tracked is tracked instead, and a
+-- teammate's quest can only be linked.
+local function ShiftClick(owner, e)
+    local id = e.questID
+    local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if chat or not e.mine then
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(mod.QuestLink(id, e.title)) end
+        return
+    end
+    -- (the game's click may have untracked it: read the log on the next frame)
+    if BlizzardClick(owner, id, "LeftButton") then mod.ScanNow() return end
+    mod.ToggleWatch(id)
+end
+
+local function ShowQuestMenu(owner, e)
+    local id, title = e.questID, e.title
+    if e.mine and ShowBlizzardMenu(owner, id) then return end
+    local items = { { title = true, text = title or ("Quest " .. tostring(id)) } }
+    local function Add(text, func, disabled) items[#items + 1] = { text = text, func = func, disabled = disabled } end
+    if e.mine then
+        Add(_G.OBJECTIVES_VIEW_IN_QUESTLOG or "Open Quest Log", function() mod.OpenInQuestLog(id) end)
+        if mod.IsQuestWatched(id) then
+            Add(_G.OBJECTIVES_STOP_TRACKING or "Stop Tracking", function() mod.ToggleWatch(id) end)
+        else
+            Add(_G.TRACK_QUEST or "Track Quest", function() mod.ToggleWatch(id) end)
+        end
+        Add(_G.SHARE_QUEST or "Share Quest", function() mod.ShareQuest(id) end, not mod.CanShare(id))
+        Add(_G.ABANDON_QUEST or "Abandon Quest", function() mod.AskAbandon(id, title) end)
+    elseif IsInGroup() then
+        for _, key in ipairs(mod.ShareAskers(id)) do
+            Add("Ask " .. MMT.ShownName(key) .. " to share", function() mod.AskShare(id, key, title) end)
+        end
+    end
+    Add("Link in chat", function()
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(mod.QuestLink(id, title)) end
+    end)
+
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            for _, it in ipairs(items) do
+                if it.title then root:CreateTitle(it.text)
+                elseif it.divider then root:CreateDivider()
+                else
+                    local b = root:CreateButton(it.text, it.func)
+                    if it.disabled then b:SetEnabled(false) end
+                end
+            end
+        end)
+        return
+    end
+    if not (UIDropDownMenu_Initialize and ToggleDropDownMenu) then return end
+    menuFrame = menuFrame or CreateFrame("Frame", "MMTQuestTrackerMenu", UIParent, "UIDropDownMenuTemplate")
+    UIDropDownMenu_Initialize(menuFrame, function(_, level)
+        for _, it in ipairs(items) do
+            if it.divider then
+                if UIDropDownMenu_AddSeparator then UIDropDownMenu_AddSeparator(level) end
+            else
+                local info = UIDropDownMenu_CreateInfo()
+                info.text, info.notCheckable = it.text, true
+                info.isTitle, info.disabled = it.title, it.disabled
+                info.func = it.func
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end
+    end, "MENU")
+    ToggleDropDownMenu(1, nil, menuFrame, "cursor", 3, -3)
+end
+
 local function OnRowClick(self, button)
     if JustDragged() then return end
     local e = self.entry
     if not e then return end
-    local shift, ctrl = IsShiftKeyDown(), IsControlKeyDown()
+    local shift, ctrl, alt = IsShiftKeyDown(), IsControlKeyDown(), IsAltKeyDown()
     if e.kind == "zone" and ctrl then
         if button == "RightButton" then mod.FocusZone(e.text)
         else
@@ -714,9 +873,21 @@ local function OnRowClick(self, button)
             if e.mine then mod.AskAbandon(e.questID, e.title) end
             return
         end
+        if button == "RightButton" and not ctrl then
+            ShowQuestMenu(self, e)
+            return
+        end
         if button == "LeftButton" and shift then
-            local link = mod.QuestLink(e.questID, e.title)
-            if ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+            ShiftClick(self, e)
+            return
+        end
+        if button == "LeftButton" and ctrl then
+            mod.ToggleQuestObjectives(e.questID, e.objectives or 1)
+            return
+        end
+        if button == "LeftButton" and alt then
+            if e.mine then mod.ToggleFocus(e.questID)
+            else MMT.Print("Only quests in your own log can be focused.") end
             return
         end
         if button == "LeftButton" then
@@ -754,7 +925,7 @@ local function Row(i)
         if e and e.collapsible then mod.Toggle(e.key) end
     end)
 
-    -- header: [-] collapse everything down to the zones / [+] open everything
+    -- header: [-] collapse all zones / [+] open all zones
     row.all = CreateFrame("Button", nil, row)
     row.all:SetFrameLevel(row:GetFrameLevel() + 2)
     row.all.text = row.all:CreateFontString(nil, "OVERLAY")
@@ -829,7 +1000,11 @@ local function FillRow(row, e, y, width)
     row.toggle:SetShown(e.collapsible and true or false)
     row.toggle:EnableMouse(not cfg.clickThrough)
     if not e.collapsible then row.marker:SetText("") end
-    local textLeft = left + ((e.collapsible or e.kind == "member") and MARKER_W or 0)
+    -- the +/- column is kept free on lines without one (a ready quest or objective), so
+    -- their text lines up with the lines around them
+    local column = e.collapsible or e.kind == "member" or e.kind == "quest"
+        or (e.kind == "objective" and e.key)
+    local textLeft = left + (column and MARKER_W or 0)
     if e.kind == "header" then textLeft = 0 end
     local far = 0   -- room kept free at the other edge (the header's [-] / [+])
     if e.kind == "header" then
@@ -1204,6 +1379,10 @@ M:Listen("QUESTS_CHANGED", mod.Redraw)
 M:Listen("STATUS_CHANGED", MMT.Coalesce(function() mod.Redraw() end, 0.25))   -- one redraw per burst
 M:Listen("TEAM_CHANGED", mod.Redraw)
 M:Listen("LEAD_CHANGED", function() if MMT.ready then mod.Redraw() end end)   -- team windows: the lead moved
+-- the focused quest changed (here, the game's menu, the map): move the mark
+if C_SuperTrack then
+    M:On("SUPER_TRACKING_CHANGED", function() if MMT.ready then mod.Redraw() end end)
+end
 MMT.OnLogin(function()
     C_Timer.NewTicker(10, function() if M.enabled then mod.Redraw() end end) -- members going offline
     -- a timed quest: the time left counts down every second

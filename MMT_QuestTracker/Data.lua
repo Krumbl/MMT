@@ -24,6 +24,7 @@ local REQUEST_COOLDOWN = 30
 
 mod.ownOrder = {}     -- own quest IDs in quest log order
 mod.ownWatched = {}   -- [questID] = true for quests you track
+mod.revealQuests = {} -- [questID] = true: tracked just now, to be shown (zone and quest opened)
 
 ---------------------------------------------------------------------------
 -- Encoding
@@ -298,6 +299,12 @@ function mod.Scan(announce)
     local key = MMT.PlayerFull()
     if not key then return end
     local quests, order, watched = mod.ReadQuestLog()
+    -- a quest tracked since the last scan: the tracker shows it (opens its zone, Tracker.lua)
+    if scanned then
+        for id in pairs(watched) do
+            if not mod.ownWatched[id] then mod.revealQuests[id] = true end
+        end
+    end
     mod.ownOrder, mod.ownWatched = order, watched
     local old = (DB()[key] and DB()[key].quests) or {}
     local changes, parts = {}, {}
@@ -334,12 +341,26 @@ end
 -- (at a vendor: once selling pauses, MMT.Coalesce)
 mod.ScanSoon = MMT.Coalesce(function() if M.enabled then mod.Scan() end end, 0.5)
 
+-- A quest tracked or untracked (Shift-click, the menu, the quest log) is read
+-- on the next frame instead of after ScanSoon's half second, so the tracker
+-- reacts right away. One read per frame, however many events arrive.
+local scanNextFrame = false
+function mod.ScanNow()
+    if scanNextFrame then return end
+    scanNextFrame = true
+    C_Timer.After(0, function()
+        scanNextFrame = false
+        if M.enabled then mod.Scan() end
+    end)
+end
+
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED",
     "QUEST_REMOVED", "QUEST_TURNED_IN", "UNIT_QUEST_LOG_CHANGED" }) do
     local valid = C_EventUtils and C_EventUtils.IsEventValid
     if not valid or valid(event) then
         M:On(event, function(unit)
             if event == "UNIT_QUEST_LOG_CHANGED" and unit ~= "player" then return end
+            if event == "QUEST_WATCH_LIST_CHANGED" then mod.ScanNow() return end
             mod.ScanSoon()
         end)
     end

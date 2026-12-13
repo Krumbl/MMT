@@ -544,7 +544,10 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   the tracker gets shorter the more quests are ready to turn in ("(Ready for you)" while
   others still work on it). The same for a single objective: one of several monsters to
   kill that every character on the quest has done shows as one line with "(Ready)"
-  ("Collapse objectives the team has done", on by default). A timed quest (escorts, "within
+  ("Collapse objectives the team has done", on by default). A grey "(3/4)" after a
+  quest title: 3 of 4 shown team members have the quest or completed it (the tooltip
+  names who is missing), so it can still be shared before the others turn it in.
+  A timed quest (escorts, "within
   10 minutes") gets a "Time left: 4:58" line, red in the last minute ("Time left of timed
   quests", on by default). With only your character shown, it is a classic tracker: the
   progress right behind each objective, done objectives in green. Item objectives the game
@@ -553,10 +556,22 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   needed, marked "(MMT count)" on that character's line.
   Mouse:
   - +/- at the start of a line: collapse / expand it; [-] / [+] on the header: collapse
-    everything down to the zones / open everything.
+    all zones / open all zones (quests you collapsed stay collapsed).
   - Shift + drag: move the tracker (unless locked). Right-click: settings.
-  - Quest: click opens it in the quest log, Shift-click links it in chat,
-    Shift-right-click abandons it (asks first).
+  - Quest: click opens it in the quest log. Shift-click works as in the game's tracker:
+    with the chat input open it links the quest there, otherwise it stops tracking it
+    (tracks it, for a quest that isn't tracked; teammates' quests can only be linked).
+    Ctrl-click collapses / expands all its objectives (only the objective names, as
+    Ctrl-click on a zone does for its quests). Alt-click focuses it (the game's active
+    quest: map pin and arrow, as "Focus" in the game's menu); the focused quest is marked
+    with a yellow ">", and Alt-click on it again removes the focus.
+    Shift-right-click abandons it (asks first). Right-click opens the game tracker's own
+    quest menu for a tracked quest. A quest that isn't tracked gets a menu with the same
+    entries (open in the quest log, track, share in a group, abandon) plus link in chat;
+    a teammate's quest has link in chat and, in a group, "Ask <name> to share" for each
+    teammate who has it (as the sharing window's Ask button). A quest you start tracking
+    is shown: its zone and the quest open, also a zone collapsed or hidden automatically
+    or by a zone focus.
   - Zone: Ctrl-click collapses / expands all its quests (only the quest names),
     Ctrl-right-click shows only that zone (again: all zones). The quest log's tracked
     quests aren't changed by this.

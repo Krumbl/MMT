@@ -226,6 +226,7 @@ out by the quest item round robin. The reason is shown in the "Gave ... to ..." 
 | --- | --- |
 | `MMT.FTLLeader()` | Team key of the FTL leader (the character you play), or `nil` |
 | `MMT.IsNoticeLeaderHere()` | `true` on the client that should show notes: the FTL leader, else the group leader |
+| `MMT.SetFollowMode(mode)` | Sets "Follow mode" (FTL page) here: `"TRAIN"`, `"LEADER"` or `"PARTY"` (`MMT.FOLLOW_MODES`); rewrites `{FOLLOW}` macros. To change it on the team too, send your own message |
 | `MMT.AlertAllowed(kind, key)` | `false` if the same alert for the same member came less than 5 seconds ago |
 
 ### Team windows
@@ -317,6 +318,7 @@ the first time it opens; every open refreshes the values.
 | `TEAM_CHANGED` | | Members added, removed or reordered |
 | `ROLES_CHANGED` | | Roles or their members changed |
 | `FTL_LEADER` | `key` | The FTL leader changed |
+| `FOLLOW_MODE_CHANGED` | `mode` | "Follow mode" changed (FTL page or `MMT.SetFollowMode`) |
 | `LEAD_CHANGED` | `key` | The lead client changed (FTL leader, group leader, members online), or the team windows setting |
 | `PROFILE_CHANGED` | | Another profile became active |
 | `LOGIN` | | MMT is ready after login |

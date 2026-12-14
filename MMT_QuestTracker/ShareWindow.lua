@@ -263,8 +263,7 @@ local function ActionClick(btn)
         mod.PushQuests({ id })
         MMT.Print("Sharing %s with your group.", link)
     elseif btn.kind == "ask" then
-        MMT.SendToTeam("QTSH:" .. id .. ":" .. btn.asker, true)
-        MMT.Print("Asked %s to share %s.", MMT.ShownName(btn.asker), link)
+        mod.AskShare(id, btn.asker, it.info.title)
     end
 end
 

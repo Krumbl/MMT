@@ -501,7 +501,26 @@ function mod.OnDisableAutomation()
 end
 MMT.OnLogin(function() C_Timer.After(5, function() armed = true CheckRoster() end) end)
 
--- a teammate asks you to share a quest (button in the sharing window)
+-- Ask a teammate to share a quest you don't have (the sharing window's button,
+-- the tracker's quest menu). Their client shares it if it can.
+function mod.AskShare(questID, key, title)
+    MMT.SendToTeam("QTSH:" .. questID .. ":" .. key, true)
+    MMT.Print("Asked %s to share %s.", MMT.ShownName(key), mod.QuestLink(questID, title))
+end
+
+-- teammates who could share a quest: online, in your group, with the quest in their log
+function mod.ShareAskers(questID)
+    local list = {}
+    for _, key in ipairs(MMT.SortedMembers()) do
+        local rec = not MMT.IsSelf(key) and mod.QuestsOf(key)
+        if rec and rec.quests[questID] and MMT.IsOnline(key) and MMT.UnitForMember(key) then
+            list[#list + 1] = key
+        end
+    end
+    return list
+end
+
+-- a teammate asks you to share a quest
 M:Listen("TEAM_MESSAGE", function(key, sender, text)
     local id, target = text:match("^QTSH:(%d+):(.+)$")
     if not id or not MMT.IsSelf(target) then return end
@@ -607,6 +626,72 @@ function mod.AskAbandon(questID, title)
         if ok then MMT.Print("Abandoned %s.", link) else MMT.Print("Couldn't abandon %s: %s", link, tostring(err)) end
         mod.ScanSoon()
     end, "No")
+end
+
+-- Quest menu (right-click a quest in the tracker): the same entries as the
+-- game's own tracker menu.
+function mod.CanShare(questID) return IsInGroup() and IsPushable(questID) end
+
+function mod.ShareQuest(questID)
+    if not (Select(questID) and QuestLogPushQuest) then return end
+    local ok, err = pcall(QuestLogPushQuest)
+    M:Debug("share %s from tracker -> %s %s", tostring(questID), tostring(ok), tostring(err or ""))
+end
+
+function mod.IsQuestWatched(questID)
+    if C_QuestLog and C_QuestLog.GetQuestWatchType then return C_QuestLog.GetQuestWatchType(questID) ~= nil end
+    local index = LogIndex(questID)
+    if IsQuestWatched and index and index > 0 then return IsQuestWatched(index) and true or false end
+    return false
+end
+
+-- The focused quest (the game's "super tracked" quest: the map pin and the
+-- arrow), as the game tracker's "Focus" menu entry. 0 / nil: none, or a client
+-- without C_SuperTrack.
+function mod.CanFocus()
+    return C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID and true or false
+end
+
+function mod.FocusedQuest()
+    if not mod.CanFocus() then return nil end
+    local id = C_SuperTrack.GetSuperTrackedQuestID()
+    return (id and id ~= 0) and id or nil
+end
+
+-- Alt-click on a quest: focus it; again on the focused quest = no focus
+function mod.ToggleFocus(questID)
+    if not mod.CanFocus() then MMT.Print("This game client has no quest focus.") return end
+    local id = (mod.FocusedQuest() == questID) and 0 or questID
+    local ok, err = pcall(C_SuperTrack.SetSuperTrackedQuestID, id)
+    M:Debug("focus quest %s -> %s %s", tostring(id), tostring(ok), tostring(err or ""))
+    if mod.Redraw then mod.Redraw() end
+end
+
+function mod.ToggleWatch(questID)
+    local watched = mod.IsQuestWatched(questID)
+    local ok, err = pcall(function()
+        if C_QuestLog and C_QuestLog.GetQuestWatchType then
+            if watched then C_QuestLog.RemoveQuestWatch(questID)
+            else C_QuestLog.AddQuestWatch(questID, Enum and Enum.QuestWatchType and Enum.QuestWatchType.Manual or nil) end
+            return
+        end
+        local index = LogIndex(questID)
+        if not index or index <= 0 then return end
+        if watched then
+            RemoveQuestWatch(index)
+        else
+            local max = MAX_WATCHABLE_QUESTS
+            if max and GetNumQuestWatches and GetNumQuestWatches() >= max then
+                UIErrorsFrame:AddMessage(QUEST_WATCH_TOO_MANY and QUEST_WATCH_TOO_MANY:format(max)
+                    or ("You can only track %d quests."):format(max), 1, 0.1, 0.1)
+                return
+            end
+            AddQuestWatch(index)
+        end
+        if QuestWatch_Update then QuestWatch_Update() end
+    end)
+    M:Debug("watch %s from tracker (was %s) -> %s %s", tostring(questID), tostring(watched), tostring(ok), tostring(err or ""))
+    mod.ScanNow()   -- the tracker shows it on the next frame, not after ScanSoon's half second
 end
 
 -- a teammate asks to abandon a quest

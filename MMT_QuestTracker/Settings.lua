@@ -57,7 +57,7 @@ M.Page = function(_, page)
     local gct, sct = Opt("clickThrough")
     L:Check("Click-through", gct, sct, "Clicks go through the tracker to the game world. No collapsing, scrolling or tooltips then.")
     local gsh, ssh = Opt("showHeader")
-    L:Check("Show header", gsh, ssh, "\"Quests 12/25\" at the top, with [-] / [+] on the right to collapse everything down to the zones or open everything.")
+    L:Check("Show header", gsh, ssh, "\"Quests 12/25\" at the top, with [-] / [+] on the right to collapse or open all zones (quests you collapsed stay collapsed).")
 
     local CY = -(QT_H + 8)
     local ct
@@ -116,12 +116,12 @@ M.Page = function(_, page)
     }, gol, sol)
     local half = math.floor((TILE_IN - 8) / 2)
     local rt = R.parent
-    local expand = UI.Button(rt, half, "Expand all", function() mod.SetAllCollapsed(false) end)
+    local expand = UI.Button(rt, half, "Expand all", function() mod.SetAllCollapsed(false, nil, true) end)
     R:Add(expand, 0)
     local resetPos = UI.Button(rt, half, "Reset position", function() mod.ResetPosition() end)
     resetPos:SetPoint("LEFT", expand, "RIGHT", 8, 0)
     R:Space(UI.ROW + 6)
-    R:Note("In the tracker: Shift + drag moves it. Quest: click opens it in the quest log, Shift-click links it, Shift-right-click abandons it. Zone: Ctrl-click collapses its quests, Ctrl-right-click shows only that zone (again: all).")
+    R:Note("In the tracker: Shift + drag moves it. Quest: click opens it in the quest log, Shift-click links it with the chat input open, else stops tracking it, Ctrl-click collapses its objectives, Alt-click focuses it, right-click opens the quest menu, Shift-right-click abandons it. Zone: Ctrl-click collapses its quests, Ctrl-right-click shows only that zone.")
 
     -------------------------------------------------------------------------
     -- Order: Zones (left), Quests (right) - Arrange.lua

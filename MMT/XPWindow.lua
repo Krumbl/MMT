@@ -839,6 +839,29 @@ local function Update()
     local nIds = #ns.xpCycleIds
     ns.xpCycleNow = nIds > 0 and ns.xpCycleIds[slot % nIds + 1] or nil
 
+    -- the name column's turns, the same for every row: the name, then flights,
+    -- then "LvlUp available" - each only when some row has it. A row without
+    -- it shows its name in that turn.
+    local function FlyOf(key, s)
+        return not arranging and x.flightName ~= false and ns.FlightText and ns.FlightText(key, s) or nil
+    end
+    local function LvlOf(key, s)
+        if arranging or x.levelUpHint == false or x.levelUpName == false or x.barMode == "REP" then return nil end
+        return ns.CanLevelUp and ns.CanLevelUp(key, s) and ns.LevelUpText and ns.LevelUpText() or nil
+    end
+    local nameTurns = { "name" }
+    do
+        local anyFly, anyLvl = false, false
+        for _, key in ipairs(list) do
+            local s = StatusOf(key)
+            anyFly = anyFly or FlyOf(key, s) ~= nil
+            anyLvl = anyLvl or LvlOf(key, s) ~= nil
+        end
+        if anyFly then nameTurns[#nameTurns + 1] = "fly" end
+        if anyLvl then nameTurns[#nameTurns + 1] = "lvl" end
+    end
+    local nameTurn = nameTurns[slot % #nameTurns + 1]
+
     -- first pass: set up the pieces of every row, the name with its crown, notes and Layer Hop
     local rows = {}
     for i, key in ipairs(list) do
@@ -877,17 +900,14 @@ local function Update()
             if piece.name then
                 piece = { id = "name", text = name, lead = lead,
                     colour = useClass and { cr, cg, cb } or { 1, 1, 1 } }
-                -- on a flight / a level up ready to turn in: they and the name take turns
-                local alts = { name }
-                local fly = not arranging and x.flightName ~= false and ns.FlightText and ns.FlightText(key, s)
-                if fly then alts[#alts + 1] = fly end
-                if not arranging and x.levelUpHint ~= false and x.levelUpName ~= false and x.barMode ~= "REP"
-                    and ns.CanLevelUp and ns.CanLevelUp(key, s) and ns.LevelUpText then
-                    alts[#alts + 1] = ns.LevelUpText()
-                end
-                if #alts > 1 then
-                    piece.alts, piece.fade = alts, true
-                    piece.text = alts[slot % #alts + 1]
+                -- on a flight / a level up ready to turn in: the same turn as all rows
+                local fly, lvl = FlyOf(key, s), LvlOf(key, s)
+                if #nameTurns > 1 then
+                    local alts = { name }
+                    if fly then alts[#alts + 1] = fly end
+                    if lvl then alts[#alts + 1] = lvl end
+                    piece.alts, piece.fade = alts, #alts > 1   -- (only the name: no fading)
+                    piece.text = (nameTurn == "fly" and fly) or (nameTurn == "lvl" and lvl) or name
                 end
                 nameIndex = n
             end

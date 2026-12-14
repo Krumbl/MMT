@@ -877,11 +877,17 @@ local function Update()
             if piece.name then
                 piece = { id = "name", text = name, lead = lead,
                     colour = useClass and { cr, cg, cb } or { 1, 1, 1 } }
-                -- on a flight: the flight and the name take turns
+                -- on a flight / a level up ready to turn in: they and the name take turns
+                local alts = { name }
                 local fly = not arranging and x.flightName ~= false and ns.FlightText and ns.FlightText(key, s)
-                if fly then
-                    piece.alts, piece.fade = { name, fly }, true
-                    if slot % 2 == 1 then piece.text = fly end
+                if fly then alts[#alts + 1] = fly end
+                if not arranging and x.levelUpHint ~= false and x.levelUpName ~= false and x.barMode ~= "REP"
+                    and ns.CanLevelUp and ns.CanLevelUp(key, s) and ns.LevelUpText then
+                    alts[#alts + 1] = ns.LevelUpText()
+                end
+                if #alts > 1 then
+                    piece.alts, piece.fade = alts, true
+                    piece.text = alts[slot % #alts + 1]
                 end
                 nameIndex = n
             end

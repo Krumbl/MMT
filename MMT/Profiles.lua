@@ -48,6 +48,7 @@ ns.defaults = {
         levelUpHint = true,      -- pulsing "LvlUp available" when the ready quests reach the next level (LevelUp.lua)
         flightHint  = true,      -- "Fly to X, mm:ss" / "arrived X" in place of the XP (Flight.lua)
         flightName  = true,      -- "Fly to X, mm:ss" and the name take turns (XPWindow.lua)
+        levelUpName = true,      -- "LvlUp available" and the name take turns (XPWindow.lua), not in place of the XP
         xpFlash     = true,      -- big XP gains (3 % of the level or more) light up the bar and the XP value
         classColors = true,
         showGold    = true,

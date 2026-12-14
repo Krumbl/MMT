@@ -188,6 +188,7 @@ end
 ---------------------------------------------------------------------------
 local function Hex(r, g, b) return ns.XPHex(r, g, b) end
 local LEVEL_UP = function() return Hex(0.3, 1, 0.3) .. "LvlUp available|r" end
+ns.LevelUpText = LEVEL_UP
 
 local function Clock(sec)
     sec = math.floor(sec + 0.5)
@@ -219,7 +220,9 @@ function ns.RowNotice(key, s)
     if flightsOn then
         fly = FlyText(key, s)
     end
-    local lvl = ns.db.xp.levelUpHint ~= false and ns.db.xp.barMode ~= "REP" and ns.CanLevelUp and ns.CanLevelUp(key, s)
+    -- with "LvlUp available" in the name column (Name cogwheel) it shows only there
+    local lvl = ns.db.xp.levelUpHint ~= false and ns.db.xp.levelUpName == false and ns.db.xp.barMode ~= "REP"
+        and ns.CanLevelUp and ns.CanLevelUp(key, s)
     local phase = math.floor(GetTime() / 5) % 2 == 0
     if fly and lvl then
         if phase then return fly end

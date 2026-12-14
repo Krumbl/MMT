@@ -176,7 +176,7 @@ ns.RegisterXPPiece{ id = "value", title = "XP / Reputation", side = "RIGHT", on 
             XOpt("valueDecimals", 1)),
         O("Color", "Bar colour without class colors", XColour("barColour", 0.31, 0.70, 1.00)),
         OCheck("Highlight when I can level up", "levelUpHint", true,
-            "A pulsing \"LvlUp available\" in place of the XP when turning in the quests that are ready would reach the next level."),
+            "\"LvlUp available\" when turning in the quests that are ready would reach the next level: in the name column (Name cogwheel, \"Show LvlUp available\"), else pulsing in place of the XP."),
         OCheck("Show flights", "flightHint", true,
             "\"Fly to X, mm:ss\" in place of the XP while a character is on a flight path, and \"arrived X\" for 5 seconds after landing. Flight times are learned: the first flight on a route shows no time. Takes turns with \"LvlUp available\" every 5 seconds. Only while \"Show flights\" of the Name column is off (otherwise flights show in the name)."),
         { "Button", "Export flight times", function() ns.ExportFlightTimes() end },
@@ -492,6 +492,8 @@ ns.RegisterXPPiece{ id = "name", title = "Name", side = "RIGHT", on = true, fixe
     options = {
         OCheck("Show flights", "flightName", true,
             "While a character is on a flight path, \"Fly to X, mm:ss\" (and \"arrived X\" for 5 seconds after landing) and the name take turns (as long as each Info Cycling value, 3 seconds by default). Flights then show only in the name column."),
+        OCheck("Show \"LvlUp available\"", "levelUpName", true,
+            "When turning in the quests that are ready would reach the next level, \"LvlUp available\" and the name take turns (as long as each Info Cycling value). It then shows only in the name column. Needs \"Highlight when I can level up\" (XP / Reputation) on."),
     },
     text = function() return nil end }
 

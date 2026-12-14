@@ -272,7 +272,10 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
       saved per account. A chart of the combined gold (from the first day with data, up to 60 days) for "Current
       team", "Current account", "Account of X" or "All accounts" (round whole-gold steps,
       hover a day), with green / red bars for the gold earned and spent each day, and the
-      totals earned, spent and net above it.
+      totals earned, spent and net above it. "Include guild bank" (a tick at the top right,
+      off by default) adds a row per guild bank of the team's accounts and its gold to the
+      chart: the game only tells a guild bank's gold while it is open, so it is read then
+      (opening, deposits, withdrawals), kept per day like a character's and shared with the team.
     - Earnings / Expenses: every change of a character's gold is sorted by what was open or
       just happened. Earned: Looted, Quests, Vendor sales, Auction house (also auction money
       taken from a mail), Mail, Trade, Guild bank, Other. Spent: Vendor purchases, Repairs,

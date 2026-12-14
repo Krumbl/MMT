@@ -244,13 +244,18 @@ local function Send(msg, channel, target, prio, done, prefix)
     local q = queues[prio]
     -- a heartbeat replaces one still waiting for the same channel and target:
     -- an old one going out late would report an old state (e.g. "not following"
-    -- after the FOL message said otherwise)
+    -- after the FOL message said otherwise). It takes the waiting one's place in
+    -- the queue: moved to the back each time, a heartbeat never went out while
+    -- the queue was longer than a heartbeat interval (the member looked offline).
     if type(msg) == "string" and msg:sub(1, 4) == "XP2:" and not done then
-        for i = #q, 1, -1 do
+        for i = 1, #q do
             local it = q[i]
             if it.channel == channel and it.target == target and not it.done
-                and type(it.msg) == "string" and it.msg:sub(1, 4) == "XP2:" then
-                table.remove(q, i)
+                and type(it.msg) == "string" and it.msg:sub(1, 4) == "XP2:"
+                and (it.prefix == (prefix or ns.prefix)) then
+                it.msg = msg
+                Pump()
+                return
             end
         end
     end
@@ -635,14 +640,16 @@ function ns.SendToTeam(msg, onlyOnline, prio, prefix, scope)
             return
         end
     end
-    -- guild channel first: for members with guild comm on in the same guild (both
-    -- sides, see SameGuild); the rest on party/raid when grouped, else by whisper
+    -- members in our group: party/raid; members with guild comm on in the same
+    -- guild (both sides, see SameGuild) who aren't grouped: the guild channel; the
+    -- rest by whisper. (Grouped guild members used to get both: two messages out of
+    -- one per-second allowance for every team message, and the queue fell behind.)
     local group = GroupChannel()
     local viaGuild, grouped = {}, {}
     for key in pairs(ns.db.team) do
         if not ns.IsSelf(key) then
-            if guild and ns.SameGuild(key) then viaGuild[key] = true
-            elseif group and UnitInGroupByKey(key) then grouped[key] = true end
+            if group and UnitInGroupByKey(key) then grouped[key] = true
+            elseif guild and ns.SameGuild(key) then viaGuild[key] = true end
         end
     end
     if next(viaGuild) then Send(msg, "GUILD", nil, prio, nil, prefix) end

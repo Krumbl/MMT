@@ -432,11 +432,63 @@ local function ItemSource(link)
 end
 
 -- kills (Kills.lua)
+-- Elites: the classification of the dead NPC. Instances hide names and GUIDs in
+-- combat, so it is remembered by GUID whenever both can be read (nameplates,
+-- targets, mouseover, the group's targets), read from the target the moment it
+-- dies, and else taken from the name. Still unknown inside a dungeon or raid:
+-- elite (nearly all of their NPCs are).
+local clsByGuid = {}       -- [guid] = classification
+local deathCls = {}        -- { { t, cls, used } } targets that died a moment ago
+local unknownKills = {}    -- { { t, elite } } kills counted as an unknown NPC (renamed later)
+local ELITE = { elite = true, rareelite = true, worldboss = true }
+local elitesBy = { guid = 0, death = 0, name = 0, instance = 0, normal = 0 }
+
+local function SeeClass(unit)
+    if not Safe(UnitExists, unit) or Safe(UnitIsPlayer, unit) then return end
+    local guid, cls = Plain(Safe(UnitGUID, unit)), Plain(Safe(UnitClassification, unit))
+    if type(guid) == "string" and type(cls) == "string" then clsByGuid[guid] = cls end
+end
+M:On("NAME_PLATE_UNIT_ADDED", function(unit) if type(unit) == "string" then SeeClass(unit) end end)
+M:On("PLAYER_TARGET_CHANGED", function() SeeClass("target") end)
+M:On("UPDATE_MOUSEOVER_UNIT", function() SeeClass("mouseover") end)
+M:On("PLAYER_SOFT_ENEMY_CHANGED", function() SeeClass("softenemy") end)
+M:On("UNIT_TARGET", function(unit)
+    if type(unit) == "string" and (unit:match("^party%d$") or unit:match("^raid%d+$")) then SeeClass(unit .. "target") end
+end)
+
+-- Kills.lua: the target died (before its kill is counted)
+function mod.SessionTargetDied()
+    local cls = Plain(Safe(UnitClassification, "target"))
+    local now = GetTime()
+    for i = #deathCls, 1, -1 do if now - deathCls[i].t > 8 then table.remove(deathCls, i) end end
+    if type(cls) == "string" then deathCls[#deathCls + 1] = { t = now, cls = cls } end
+end
+
+local function InGroupInstance()
+    local inside, kind = Safe(IsInInstance)
+    return inside and (kind == "party" or kind == "raid")
+end
+
+-- is the kill an elite: true / false, and where that came from
+local function KillIsElite(name, guid)
+    local cls = guid and clsByGuid[guid]
+    if cls then return ELITE[cls] or false, "guid" end
+    local now = GetTime()
+    for _, d in ipairs(deathCls) do
+        if not d.used and now - d.t <= 8 then d.used = true return ELITE[d.cls] or false, "death" end
+    end
+    cls = name and name ~= mod.UNKNOWN_NPC and mod.NpcClassification and mod.NpcClassification(name)
+    if cls then return ELITE[cls] or false, "name" end
+    if InGroupInstance() then return true, "instance" end
+    return false, "normal"
+end
+
 function mod.SessionKill(name, guid)
     if not cur or not name then return end
     cur.kills = (cur.kills or 0) + 1
-    local cls = mod.NpcClassification and mod.NpcClassification(name)
-    if cls == "elite" or cls == "rareelite" or cls == "worldboss" then cur.elites = (cur.elites or 0) + 1 end
+    local elite, from = KillIsElite(name, guid)
+    if elite then cur.elites = (cur.elites or 0) + 1 elitesBy[from] = elitesBy[from] + 1 end
+    if name == mod.UNKNOWN_NPC then unknownKills[#unknownKills + 1] = { t = GetTime(), elite = elite } end
     if guid then guidName[guid] = name end
     lastKill = { name = name, t = GetTime() }
     if name ~= mod.UNKNOWN_NPC then lastNamed = lastKill end
@@ -446,8 +498,10 @@ end
 -- an unknown kill got its name: events of the last seconds get it too
 function mod.SessionRename(old, new, guid)
     if not cur or not new then return end
+    -- its elite count: from the name now, unless it counted as one already
+    local u = table.remove(unknownKills, 1)
     local cls = mod.NpcClassification and mod.NpcClassification(new)
-    if cls == "elite" or cls == "rareelite" or cls == "worldboss" then cur.elites = (cur.elites or 0) + 1 end
+    if ELITE[cls or ""] and not (u and u.elite) then cur.elites = (cur.elites or 0) + 1 end
     if guid then guidName[guid] = new end
     local list = Day(curDay).ev
     local limit = time() - 15
@@ -818,7 +872,7 @@ end
 -- the sums the live window shows
 function mod.LiveSummary(p)
     local t = { dur = 0, combat = 0, kills = 0, elites = 0, quests = 0, xp = 0, xpQ = 0, xpC = 0, rep = 0, repQ = 0, repC = 0,
-        gold = 0, goldQ = 0, itemV = 0, items = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
+        gold = 0, goldQ = 0, itemV = 0, items = 0, commons = 0, commonV = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
     if not p then return t end
     local r = p.rec
     if p.live then
@@ -857,7 +911,8 @@ function mod.LiveSummary(p)
                 w = (w or price) * a
                 t.itemV = t.itemV + w
                 if q == 3 then t.rares, t.rareV = t.rares + a, t.rareV + w
-                elseif q == 4 then t.epics, t.epicV = t.epics + a, t.epicV + w end
+                elseif q == 4 then t.epics, t.epicV = t.epics + a, t.epicV + w
+                else t.commons, t.commonV = t.commons + a, t.commonV + w end   -- white, green (and better than epic)
             end
         end
     end
@@ -889,4 +944,21 @@ function mod.LiveReport(add)
         members, members == 1 and "character" or "characters", cur and cur.kills or 0, cur and cur.elites or 0,
         math.floor(mod.LiveCombatNow()), days, sess, events, own, #queue, stats.sent, stats.srcSent, stats.received,
         stats.recvEvents, stats.srcReceived, mod.AuctionatorLoaded() and "yes" or "no"))
+    add(("    elites by: guid %d, target death %d, name %d, in an instance %d"):format(elitesBy.guid, elitesBy.death, elitesBy.name, elitesBy.instance))
+    -- items per character in the running session (count / worth): greys, others
+    local per = {}
+    for _, ev in ipairs(mod.LiveEvents(mod.LiveCurrentPeriod(), function(e) return e[K] == "i" end)) do
+        local key = ev[C] or "?"
+        local r = per[key] or { g = 0, gv = 0, o = 0, ov = 0, u = 0 }
+        per[key] = r
+        local q, price = mod.LiveItemOf(ev)
+        local a = ev[AMT] or 1
+        if q == nil then r.u = r.u + a
+        elseif q == 0 then r.g, r.gv = r.g + a, r.gv + price * a
+        else r.o, r.ov = r.o + a, r.ov + ((ev[L] and mod.AuctionPrice(ev[L])) or price) * a end
+    end
+    for key, r in pairs(per) do
+        add(("    items %s: greys %d / %s, others %d / %s%s"):format(MMT.Repr(key), r.g, mod.Money(r.gv), r.o, mod.Money(r.ov),
+            r.u > 0 and (", %d without item info"):format(r.u) or ""))
+    end
 end

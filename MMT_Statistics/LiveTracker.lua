@@ -234,9 +234,9 @@ local function ShowRep() return M.db.liveXPRep == "REP" end
 -- the rows of a view, top to bottom
 local function RowIds()
     if not Extended() then return { "session", "kills", "xp", "gold" } end
-    return { "session", "combat", "kills", "quests", "xp", "xpq", "gold", "items", "greys", "rares", "epics" }
+    return { "session", "combat", "kills", "quests", "xp", "xpq", "gold", "items", "greys", "commons", "rares", "epics" }
 end
-local MAX_ROWS = 11
+local MAX_ROWS = 12
 
 local sum, sumAt = nil, 0   -- the last LiveSummary and when it was made
 local sumDirty = true
@@ -275,6 +275,7 @@ local function RowText(id, t)
     if id == "gold" then return "Gold", GS(t.gold + t.itemV) end
     if id == "items" then return "Items", Thousands(t.items) end
     if id == "greys" then return "Greys", Thousands(t.greys) .. " / " .. GS(t.greyV) end
+    if id == "commons" then return "Whites & Greens", Thousands(t.commons) .. " / " .. GS(t.commonV) end
     if id == "rares" then return "Rares", Thousands(t.rares) .. " / " .. GS(t.rareV) end
     if id == "epics" then return "Epics", Thousands(t.epics) .. " / " .. GS(t.epicV) end
     return id, ""
@@ -295,6 +296,7 @@ local function RowTip(id)
         GameTooltip:AddLine("A session starts at login and /reload, and when someone outside the team joins or leaves the group.", 0.7, 0.7, 0.7, true)
     elseif id == "kills" then
         GameTooltip:AddLine("NPCs killed by this character or its group (the group's kills count once).", 1, 1, 1, true)
+        GameTooltip:AddLine("Elites: inside a dungeon or raid an NPC whose kind can't be read counts as elite.", 0.7, 0.7, 0.7, true)
     elseif id == "quests" then
         GameTooltip:AddLine("Quests turned in. One the team turned in together counts once.", 1, 1, 1, true)
     elseif id == "xp" or id == "xpq" then
@@ -321,6 +323,10 @@ local function RowTip(id)
             .. (mod.AuctionatorLoaded() and "Auctionator's price (else the vendor price)." or "their vendor price (Auctionator is not loaded)."), 0.7, 0.7, 0.7, true)
     elseif id == "items" then
         GameTooltip:AddLine("Items looted, gathered, from chests and quest rewards.", 1, 1, 1, true)
+    elseif id == "commons" then
+        GameTooltip:AddLine("White and green items and their worth: "
+            .. (mod.AuctionatorLoaded() and "Auctionator's price (the vendor price for items it has none for)." or "their vendor price (Auctionator is not loaded).")
+            .. " Greys, these, rares and epics add up to the items' worth in Gold.", 1, 1, 1, true)
     elseif id == "greys" then
         GameTooltip:AddLine("Grey items and their vendor price.", 1, 1, 1, true)
     elseif id == "rares" or id == "epics" then

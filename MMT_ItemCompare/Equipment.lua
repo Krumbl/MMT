@@ -8,7 +8,7 @@
 -- every client asks the server for the item data itself. Traffic:
 --   * the core heartbeat carries "eq=<hash of your equipment>",
 --   * a member whose stored hash differs asks for a snapshot once (EQREQ),
---   * when you change gear, only the changed slots are sent (EQD).
+--   * when you change gear or an enchant goes on, only the changed slots are sent (EQD).
 
 local _, mod = ...
 local MMT = MMT
@@ -143,15 +143,20 @@ function mod.UpdateOwn(announce)
     end
 end
 
+-- gear changes, and an enchant put on a worn item (that changes the item string but fires no
+-- PLAYER_EQUIPMENT_CHANGED, only UNIT_INVENTORY_CHANGED). UpdateOwn sends only when a slot's string
+-- really changed, so bag changes (UNIT_INVENTORY_CHANGED fires for those too) cost one read.
 local pending = false
-M:On("PLAYER_EQUIPMENT_CHANGED", function()
+local function GearChanged()
     if pending then return end
     pending = true
     C_Timer.After(1.5, function()
         pending = false
         if M.enabled then mod.UpdateOwn(true) end
     end)
-end)
+end
+M:On("PLAYER_EQUIPMENT_CHANGED", GearChanged)
+M:On("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then GearChanged() end end)
 
 ---------------------------------------------------------------------------
 -- Receiving

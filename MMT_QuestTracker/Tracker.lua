@@ -8,6 +8,7 @@
 -- Mouse:
 --   +/- at the start of a line     collapse / expand that line (state in M.store.collapsed)
 --   [-] / [+] on the header        all zones collapsed / all zones open (quests keep their own state)
+--   +/- before the header          the whole list folded away: only "Quests 10/40" (key "h")
 --   Shift + drag                   move the window (unless locked)
 --   quest: click                   open it in the quest log
 --   quest: Shift-click             as the game's tracker: chat input open = link it, else stop tracking
@@ -1065,7 +1066,7 @@ local function FillRow(row, e, y, width)
     local column = e.collapsible or e.kind == "member" or e.kind == "quest"
         or (e.kind == "objective" and e.key)
     local textLeft = left + (column and MARKER_W or 0)
-    if e.kind == "header" then textLeft = 0 end
+    if e.kind == "header" then textLeft = e.collapsible and MARKER_W or 0 end
     local far = 0   -- room kept free at the other edge (the header's [-] / [+])
     if e.kind == "header" then
         MMT.ApplyFont(row.all.text, st.font, st.size, cfg.outline)
@@ -1076,7 +1077,7 @@ local function FillRow(row, e, y, width)
         row.all:ClearAllPoints()
         row.all:SetPoint(other, 0, 0)
         row.all:SetSize(row.all.text:GetStringWidth() + 6, h)
-        row.all:SetShown(not cfg.clickThrough)
+        row.all:SetShown(not cfg.clickThrough and not e.collapsed)
         far = row.all:GetWidth() + 4
     else
         row.all:Hide()
@@ -1143,8 +1144,11 @@ local function Draw()
             .. (mod.activeFocus and ("  " .. GREY .. "(only " .. mod.activeFocus .. ")|r") or "")
             .. ((not mod.activeFocus and mod.activeHere) and ("  " .. GREY .. "(only this zone)|r") or "")
             .. (hidden > 0 and ("  " .. GREY .. "(" .. hidden .. " untracked hidden)|r") or ""),
-            allCollapsed = mod.AllCollapsed(zones) }
+            allCollapsed = mod.AllCollapsed(zones),
+            -- its own +/-: the whole list folded away, only this line left
+            key = "h", collapsible = true, collapsed = Collapsed()["h"] and true or false }
         y = y + FillRow(Row(i), header, y, width) + 2
+        if header.collapsed then entries = {} end
     end
 
     -- the furthest offset that still fills the window (no scrolling past the end, so the

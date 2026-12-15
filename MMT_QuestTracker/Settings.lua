@@ -57,7 +57,7 @@ M.Page = function(_, page)
     local gct, sct = Opt("clickThrough")
     L:Check("Click-through", gct, sct, "Clicks go through the tracker to the game world. No collapsing, scrolling or tooltips then.")
     local gsh, ssh = Opt("showHeader")
-    L:Check("Show header", gsh, ssh, "\"Quests 12/25\" at the top, with [-] / [+] on the right to collapse or open all zones (quests you collapsed stay collapsed).")
+    L:Check("Show header", gsh, ssh, "\"Quests 12/25\" at the top, with [-] / [+] on the right to collapse or open all zones (quests you collapsed stay collapsed), and +/- before it to fold the whole list away (only the header shows).")
 
     local CY = -(QT_H + 8)
     local ct

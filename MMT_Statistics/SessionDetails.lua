@@ -18,7 +18,7 @@ local win
 local ROW_H, ROWS = 16, 18
 local WIN_W = 790
 
-local state = { tab = "ITEMS", period = "cur", src = "ALL", kind = "ALL", char = "ALL", offset = 0 }
+local state = { tab = "ITEMS", period = "cur", src = "ALL", kind = "ALL", char = "ALL", rarity = "ALL", offset = 0 }
 
 -- columns per tab: { title, x, width, justify }
 local COLS = {
@@ -55,6 +55,12 @@ local function Matches(ev)
     if state.src ~= "ALL" and ev[EV.S] ~= state.src then return false end
     if state.tab == "ITEMS" then
         if k ~= "i" and k ~= "m" then return false end
+        -- a rarity: items of that quality only (no coins)
+        if state.rarity ~= "ALL" then
+            if k ~= "i" then return false end
+            local q = mod.LiveItemOf(ev)
+            if q ~= state.rarity then return false end
+        end
         if state.kind == "MONEY" then return k == "m" end
         if state.kind == "EQUIP" or state.kind == "OTHER" then
             if k ~= "i" then return false end
@@ -90,6 +96,15 @@ local function KindChoices()
                  { value = "EQUIP", text = "Equipment" }, { value = "OTHER", text = "Other Items" } }
     end
     return { { value = "ALL", text = "All" }, { value = "XP", text = "Experience" }, { value = "REP", text = "Reputation" } }
+end
+local RARITY = { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" }, { 5, "Legendary" } }
+local function RarityChoices()
+    local l = { { value = "ALL", text = "All" } }
+    for _, r in ipairs(RARITY) do
+        local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[r[1]]
+        l[#l + 1] = { value = r[1], text = c and c.hex and (c.hex .. r[2] .. "|r") or r[2] }
+    end
+    return l
 end
 local function CharChoices()
     local p = Period()
@@ -150,7 +165,7 @@ end
 
 local function SetTab(tab)
     if state.tab == tab then return end
-    state.tab, state.src, state.kind, state.offset = tab, "ALL", "ALL", 0
+    state.tab, state.src, state.kind, state.rarity, state.offset = tab, "ALL", "ALL", "ALL", 0
     PlaceCells()
     mod.RedrawSessionDetails()
 end
@@ -210,15 +225,19 @@ local function Build()
     tabLine:SetPoint("TOPLEFT", 6, -52) tabLine:SetPoint("TOPRIGHT", -6, -52)
 
     -- filters
-    win.fSrc = UI.Dropdown(win, 180, "Source", SourceChoices, function() return state.src end,
+    win.fSrc = UI.Dropdown(win, 170, "Source", SourceChoices, function() return state.src end,
         function(v) state.src, state.offset = v, 0 mod.RedrawSessionDetails() end)
     win.fSrc:SetPoint("TOPLEFT", 8, -58)
-    win.fKind = UI.Dropdown(win, 200, "Type", KindChoices, function() return state.kind end,
+    win.fKind = UI.Dropdown(win, 180, "Type", KindChoices, function() return state.kind end,
         function(v) state.kind, state.offset = v, 0 mod.RedrawSessionDetails() end)
     win.fKind:SetPoint("LEFT", win.fSrc, "RIGHT", 8, 0)
-    win.fChar = UI.Dropdown(win, 200, "Character", CharChoices, function() return state.char end,
+    win.fChar = UI.Dropdown(win, 190, "Character", CharChoices, function() return state.char end,
         function(v) state.char, state.offset = v, 0 mod.RedrawSessionDetails() end)
     win.fChar:SetPoint("LEFT", win.fKind, "RIGHT", 8, 0)
+    win.fRarity = UI.Dropdown(win, 190, "Rarity", RarityChoices, function() return state.rarity end,
+        function(v) state.rarity, state.offset = v, 0 mod.RedrawSessionDetails() end)
+    win.fRarity:SetPoint("LEFT", win.fChar, "RIGHT", 8, 0)
+    UI.Tooltip(win.fRarity, "Rarity", "Items of one quality only (Poor = grey, Common = white, Uncommon = green, Rare = blue, Epic = purple). Coins don't show then.")
     UI.Tooltip(win.fSrc, "Source", "Corpse: looted from an NPC (or its experience / reputation). Quest: quest rewards. Gathered: nodes, chests, skinning and fishing. Other: where it came from is not known (e.g. containers, exploring).")
     UI.Tooltip(win.fKind, "Type", "Items/Gold: money, equipment (anything that goes in an equipment slot, usable by the class or not) or other items. XP/Reputation: experience or reputation.")
 
@@ -335,7 +354,8 @@ function mod.RedrawSessionDetails()
         b.line:SetShown(on)
         b.text:SetTextColor(on and A[1] or 0.7, on and A[2] or 0.7, on and A[3] or 0.7)
     end
-    for _, d in ipairs({ win.period, win.fSrc, win.fKind, win.fChar }) do d.Refresh() end
+    win.fRarity:SetShown(state.tab == "ITEMS")
+    for _, d in ipairs({ win.period, win.fSrc, win.fKind, win.fChar, win.fRarity }) do d.Refresh() end
     local rows = Rows()
     state.offset = math.max(0, math.min(state.offset, #rows - ROWS))
     for i, row in ipairs(win.rows) do

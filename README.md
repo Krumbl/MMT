@@ -378,7 +378,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     Session Details: tabs Items/Gold and XP/Reputation, newest first, with a Period dropdown
     (the running session, this character's other sessions of the day, earlier days) and
     filters Source (Corpse, Quest, Gathered, Other), Type (Money, Equipment, Other Items /
-    Experience, Reputation) and Character (ALL). Items/Gold: Time | Source | Source Name |
+    Experience, Reputation), Character (ALL) and, on Items/Gold, Rarity (All, Poor ...
+    Legendary; coins don't show with a rarity picked). Items/Gold: Time | Source | Source Name |
     count x item or coins | Worth (greys: vendor price; other items the looter's
     Auctionator price, else its vendor price - sent with the loot sources, so an item the
     master looter gave to another character has it too; else the recipient's) | Character

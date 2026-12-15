@@ -1193,6 +1193,18 @@ local function Draw()
     local height = scrolls and math.max(y + PAD, cfg.maxHeight) or (y + PAD)
     f:SetScale(cfg.scale)
     f:SetSize(cfg.width, height)
+    -- the top edge stays put: the header doesn't move as the list grows, shrinks or is
+    -- folded away. A position saved from another anchor (a drag, unlock mode, the
+    -- default) becomes the top-left corner as it is now, once.
+    local p = cfg.point
+    if not dragging and not (p and p[1] == "TOPLEFT" and p[2] == "BOTTOMLEFT") then
+        local l, t = f:GetLeft(), f:GetTop()
+        if l and t then
+            cfg.point = { "TOPLEFT", "BOTTOMLEFT", math.floor(l + 0.5), math.floor(t + 0.5) }
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cfg.point[3], cfg.point[4])
+        end
+    end
     if scrolls and maxOffset > 0 then
         local sb = f.sb
         local edge = cfg.align == "RIGHT" and "LEFT" or "RIGHT"

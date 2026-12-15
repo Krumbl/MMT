@@ -359,24 +359,38 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   - Settings tab: what to track (gold, kills and deaths, leveling / zones / instances,
     professions, quests), share with the team, ask about re-entered instances, chat notes about
     instances, money format, scan completed quests, clear this account's statistics,
-    forget other accounts, live tracker.
-  - Live tracker ("Show live tracker", off): a small window of its own for the character you
-    play: session length (since login or /reload), time on the current level (not at max
-    level), XP % (rested %, and "Q %" for the XP of quests ready to turn in), and a table of XP, gold, vendor trash (sell value of the grey items looted)
-    and kills in the session and per hour.
-    "Reset session" starts a new session in that window only. Lock, font and font size in
-    the Settings tab; redrawn at most once a second. "Sync to team" sends it along: on or
-    off, position, lock, font and size.
-    "Kill details" (next to "Reset session") opens Session Kill-Details: every NPC this
-    character killed in the session - Zone | NPC | Avg Lvl | Kills | XP | XP / Kill | Money
-    (coins looted from its corpses; several corpses at once share them by what each had),
-    with totals; scroll with the mouse wheel. Kept in memory only: "Reset session", a login
-    or a reload start it empty. In instances (hidden names) the level comes from the dead
-    NPC you have targeted, and coins of a corpse that can't be told go to the last named
-    kill. With Master Looter only the master looter loots the coins: it sends what it
-    looted per NPC (SKM, out of combat, only the rows whose coins changed), and the others
-    fill in their own rows' money with it. Kills, XP and levels stay each character's own;
-    with group loot nothing is sent.
+    forget other accounts, live statistics.
+  - MMT Live Statistics ("Show live statistics", off): a small window of its own for the
+    running session. A session starts at login and /reload (not at loading screens:
+    instances, zeppelins and ships keep it going), and when someone outside the team joins
+    the group (it counts this character only then) or the last outsider leaves. With only
+    team members in the group (or alone) it counts the whole team: every team member that
+    was in the group during the session. Two buttons under the title: "Extended view" /
+    "Simple view" and "Session Details".
+    Simple view: Session (hh:mm:ss), Kills, XP (click it: Rep), Gold (GG.SS).
+    Extended view: Session, in Combat, Kills (elites), Quests, XP / Rep, XP / Rep from
+    Quests, Gold, Items (looted, gathered, chests, quest rewards), Greys / vendor value,
+    Rares / worth, Epics / worth (Auctionator's price when it is loaded, else the vendor
+    price). Kills are the group's kills (counted once); a quest the team turned in together
+    counts once; XP, reputation, gold and items add up the characters. Tooltips: from
+    kills / quests / other and per hour.
+    Session Details: tabs Items/Gold and XP/Reputation, newest first, with a Period dropdown
+    (the running session, this character's other sessions of the day, earlier days) and
+    filters Source (Corpse, Quest, Gathered, Other), Type (Money, Equipment, Other Items /
+    Experience, Reputation) and Character (ALL). Items/Gold: Time | Source | Source Name |
+    count x item or coins | Worth (greys: vendor price, else Auctionator's) | Character
+    (who got it; with master loot the character it was given to). XP/Reputation: Time |
+    Type | Source | Source Name | Gained | Faction | Character. Hover an item for its
+    tooltip, shift-click links it.
+    Kept account-wide for 30 days: the sessions of a day stay separate until the day is
+    over, then each character's sessions of that day become one day record; the single
+    events stay with their times. A session past midnight counts for its start day.
+    Every client sends its own character's events to the team (LSE, out of combat, every
+    15 seconds at most, lowest priority; "Share live statistics with the team", on) and
+    keeps the whole team's. With master or group loot the looter sends where the loot
+    window's items came from (LSRC), so the character that gets an item later knows it.
+    Lock, font and font size in the Settings tab; redrawn at most once a second. "Sync to
+    team" sends it along: on or off, position, lock, font and size.
     With the damage meter (HUF's, or EllesmereUI's when that one is used): "Meter look" takes
     the meter's title bar, background, edge and font; "Dock" puts it above, below, left or
     right of a meter window ("Window"), where it moves, resizes and fades with it; "Fill the
@@ -767,7 +781,7 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
 - **Sync to team**: `/mmt sync` (or the blue button in the bottom right of Profiles) sends
   the core settings of the active profile: team, roles, Info window incl. its position,
   automations, distance window, and the window positions of the modules (quest tracker,
-  item bar, live tracker incl. docking, Session Kill-Details). Other module settings are
+  item bar, live statistics incl. docking, Session Details). Other module settings are
   not included. Item Compare, Loot
   Distribution and Quest Tracker have their own button and `/mmt sync <module>`
   (e.g. `/mmt sync questtracker`), which sends only that module's settings.

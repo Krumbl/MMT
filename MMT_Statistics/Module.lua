@@ -26,7 +26,7 @@ local M = MMT.NewModule({
     title = "Statistics",
     description = "Gold of every character and account over 60 days, NPCs killed and what killed you, quests.",
     sync = true,
-    positions = { "livePoint", "liveDock", "liveDockWin", "sessionKillsPos" },   -- also sent with the core profile sync
+    positions = { "livePoint", "liveDock", "liveDockWin", "sessionDetailsPos" },   -- also sent with the core profile sync
     syncExclude = { "chartScope", "killScope", "exportKind", "exportScope", "exportSep", "questScope", "levelScope", "zoneScope", "zoneView", "killKind", "killZone", "profScope", "profFilter" },
     defaults = {
         trackGold   = true,
@@ -52,7 +52,10 @@ local M = MMT.NewModule({
         trackProfessions = true, -- profession skill-ups (Professions.lua), this account only
         profScope   = "CHAR",   -- Professions tab: CHAR | ACCOUNT | char:<key>
         profFilter  = "ALL",    -- Professions tab: ALL | profession name
-        liveTracker = false,    -- the live tracker window (LiveTracker.lua)
+        liveTracker = false,    -- the MMT Live Statistics window (LiveTracker.lua)
+        liveView    = "SIMPLE", -- SIMPLE | EXTENDED
+        liveXPRep   = "XP",     -- XP | REP: what its XP / Rep rows show
+        liveShare   = true,     -- send this character's session events (loot, coins, XP, reputation) to the team (LiveData.lua)
         liveLocked  = false,
         liveFont    = "Friz Quadrata",
         liveSize    = 10,
@@ -593,7 +596,6 @@ M.Report = function(_, add)
             tostring(M.db.trackFlow ~= false), f.since and date("%Y-%m-%d", f.since) or "-",
             Sum(f.today and f.today.e), Sum(f.today and f.today.s), Sum(f.cats.e), Sum(f.cats.s)))
     end
-    if mod.SessionKillsReport then mod.SessionKillsReport(add) end
     for key, c in pairs(s.chars) do
         local n = 0
         for _ in pairs(c.days or {}) do n = n + 1 end

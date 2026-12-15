@@ -74,7 +74,7 @@ local function RenameUnknown(name, guid)
     if c.kills[mod.UNKNOWN_NPC] <= 0 then c.kills[mod.UNKNOWN_NPC] = nil end
     c.kills[name] = (c.kills[name] or 0) + 1
     if mod.RenameKill then mod.RenameKill(mod.UNKNOWN_NPC, name) end   -- level / zone lists (Leveling.lua)
-    if mod.SessionRename then mod.SessionRename(mod.UNKNOWN_NPC, name, guid) end   -- Session Kill-Details
+    if mod.SessionRename then mod.SessionRename(mod.UNKNOWN_NPC, name, guid) end   -- live statistics (LiveData.lua)
     if mod.OnEncounterKill then mod.OnEncounterKill(name) end
     if mod.Redraw then mod.Redraw() end
     return true
@@ -151,7 +151,7 @@ local function Count(name, guid, source, at)
     c.kills[counted] = (c.kills[counted] or 0) + 1
     c.killTotal = (c.killTotal or 0) + 1
     if mod.OnKill then mod.OnKill(counted) end   -- level / zone / instance (Leveling.lua)
-    if mod.SessionKill then mod.SessionKill(counted, guid) end   -- Session Kill-Details (SessionKills.lua)
+    if mod.SessionKill then mod.SessionKill(counted, guid) end   -- live statistics (LiveData.lua)
     if mod.OnEncounterKill then mod.OnEncounterKill(counted) end   -- an encounter's boss (KillTypes.lua)
     sources[source] = sources[source] + 1
     M:Debug("kill %s (%s): %s", counted, source, mod.NpcKindText and mod.NpcKindText(counted) or "?")

@@ -124,6 +124,12 @@ local function Learn(unit)
 end
 mod.LearnUnit = Learn
 
+-- the classification last seen for a name ("normal", "elite", "rareelite", ...; nil: never seen)
+function mod.NpcClassification(name)
+    local n = name and Npcs()[name]
+    return n and n.c or nil
+end
+
 -- "rare" | "dboss" | "big" | "critter" | nil for a name
 function mod.NpcKinds(name)
     local n = Npcs()[name]

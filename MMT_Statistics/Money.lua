@@ -28,6 +28,8 @@ local function Recent(ctx)
     return open[ctx] or (closedAt[ctx] and GetTime() - closedAt[ctx] < LATE)
 end
 
+mod.RecentWindow = Recent   -- (LiveData.lua: items bought or sent are no loot)
+
 local function Hint(what) hint, hintAt = what, GetTime() end
 
 -- the category of a change of `delta` copper
@@ -86,7 +88,7 @@ M:On("PLAYER_MONEY", function()
         local delta = now - last
         local cat = Category(delta)
         mod.RecordFlow(delta, cat)
-        if cat == "Looted" and delta > 0 and mod.SessionLootMoney then mod.SessionLootMoney(delta) end   -- Session Kill-Details
+        if cat == "Looted" and delta > 0 and mod.SessionLootMoney then mod.SessionLootMoney(delta) end   -- live statistics (LiveData.lua)
     end
     last = now
     redrawSoon()

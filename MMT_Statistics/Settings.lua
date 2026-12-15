@@ -1226,6 +1226,9 @@ M.Page = function(_, page)
         "Sends this account's gold (per character and per day) to the team and keeps theirs, for the Gold tab. Kills, quests, levels and zones stay on this account. Never in combat, at most as often as set below, and with the lowest priority.")
     SL:Slider("Send at most every (minutes)", 1, 30, 1, function() return M.db.sendEvery or 5 end,
         function(v) M.db.sendEvery = v end)
+    SL:Check("Share live statistics with the team", function() return M.db.liveShare ~= false end,
+        function(v) M.db.liveShare = v end,
+        "Sends this character's session events (loot, coins, experience, reputation, quests turned in) to the team, so MMT Live Statistics and Session Details can show the whole team. Out of combat, every 15 seconds at most, lowest priority. Every client keeps the team's events for 30 days.")
     SL:Header("Look")
     SL:Cycle("Money", {
         { value = "SHORT", text = "5g 32s 1c" },
@@ -1233,10 +1236,10 @@ M.Page = function(_, page)
         { value = "COINS", text = "Coin icons" },
     }, function() return M.db.money end, function(v) M.db.money = v; mod.Redraw() end)
     local SR = UI.Column(s, COL2_X, 0, COL_W)
-    SR:Header("Live tracker")
-    SR:Check("Show live tracker", function() return M.db.liveTracker end,
+    SR:Header("MMT Live Statistics")
+    SR:Check("Show live statistics", function() return M.db.liveTracker end,
         function(v) M.db.liveTracker = v mod.UpdateLiveTracker() end,
-        "A small window of its own (outside the MMT settings) for the character you play: session length (since login or /reload), time on the current level, XP %, and XP, gold and kills in the session and per hour. Its \"Reset session\" button starts a new session in that window only; the statistics are not changed.")
+        "A small window of its own (outside the MMT settings) with the running session: of the whole team when only team members are in the group, else of the character you play. Simple view: session, kills, XP or reputation, gold. Extended view: also time in combat, elites, quests, XP / reputation from quests, items, greys, rares and epics with their worth. \"Session Details\" lists every item, coin, experience and reputation, also of earlier sessions and days (30 days). Sessions are recorded with the window hidden too.")
     SR:Check("Lock its position", function() return M.db.liveLocked end, function(v) M.db.liveLocked = v end,
         "Unlocked, drag the window to move it.")
     SR:Cycle("Font", function()

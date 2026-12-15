@@ -272,7 +272,7 @@ local function RowText(id, t)
         if ShowRep() then return "Rep from Quests", Signed(t.repQ) end
         return "XP from Quests", Thousands(t.xpQ)
     end
-    if id == "gold" then return "Gold", GS(t.gold) end
+    if id == "gold" then return "Gold", GS(t.gold + t.itemV) end
     if id == "items" then return "Items", Thousands(t.items) end
     if id == "greys" then return "Greys", Thousands(t.greys) .. " / " .. GS(t.greyV) end
     if id == "rares" then return "Rares", Thousands(t.rares) .. " / " .. GS(t.rareV) end
@@ -313,10 +313,12 @@ local function RowTip(id)
         end
         GameTooltip:AddLine("Click: show " .. (ShowRep() and "experience" or "reputation") .. ".", 0.7, 0.7, 0.7)
     elseif id == "gold" then
-        GameTooltip:AddDoubleLine("looted", mod.Money(t.gold - t.goldQ), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("coins looted", mod.Money(t.gold - t.goldQ), 1, 1, 1, 1, 1, 1)
         GameTooltip:AddDoubleLine("quest rewards", mod.Money(t.goldQ), 1, 1, 1, 1, 1, 1)
-        if t.dur >= 60 then GameTooltip:AddDoubleLine("per hour", mod.Money(math.floor(t.gold / t.dur * 3600)), 1, 1, 1, 1, 1, 1) end
-        GameTooltip:AddLine("Coins looted and quest rewards (no vendor sales).", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddDoubleLine("items' worth", mod.Money(t.itemV), 1, 1, 1, 1, 1, 1)
+        if t.dur >= 60 then GameTooltip:AddDoubleLine("per hour", mod.Money(math.floor((t.gold + t.itemV) / t.dur * 3600)), 1, 1, 1, 1, 1, 1) end
+        GameTooltip:AddLine("Coins and quest rewards plus the worth of the items: greys their vendor price, other items "
+            .. (mod.AuctionatorLoaded() and "Auctionator's price (else the vendor price)." or "their vendor price (Auctionator is not loaded)."), 0.7, 0.7, 0.7, true)
     elseif id == "items" then
         GameTooltip:AddLine("Items looted, gathered, from chests and quest rewards.", 1, 1, 1, true)
     elseif id == "greys" then

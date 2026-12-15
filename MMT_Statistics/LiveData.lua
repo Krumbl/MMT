@@ -553,7 +553,9 @@ M:On("CHAT_MSG_LOOT", function(text)
     for _, p in ipairs(Patterns()) do
         local item, count = text:match(p[1])
         if item then
-            local link = item:match("(|c%x+|Hitem:.-|h|r)") or item:match("(|Hitem:.-|h)")
+            -- the whole link with its name (newer clients colour it "|cnIQ3:", not "|cffxxxxxx")
+            local link = item:match("(|c[^|]*|Hitem:.-|h%[.-%]|h|r)") or item:match("(|Hitem:.-|h%[.-%]|h)")
+                or item:match("(|Hitem:.-|h)")
             if not link then return end
             local s, name
             if p[2] then
@@ -783,7 +785,18 @@ end
 
 -- an item event's quality, vendor price per item and equippable flag (filled in
 -- when the item info arrives late)
+-- a link without its name (1.5.8 saved some like that): the full link from the item info
+local function FullLink(ev)
+    local link = ev[L]
+    if type(link) ~= "string" or link:find("|h%[") then return end
+    local item = link:match("(item:[^|]+)")
+    if not item then return end
+    local ok, _, full = pcall(GetInfo, item)
+    if ok and type(full) == "string" and full:find("|h%[") then ev[L] = full end
+end
+
 function mod.LiveItemOf(ev)
+    FullLink(ev)
     if ev[Q] == nil and ev[L] then
         local q, price, equip = ItemFacts(ev[L])
         if q then ev[Q], ev[V], ev[E] = q, price, equip end
@@ -805,7 +818,7 @@ end
 -- the sums the live window shows
 function mod.LiveSummary(p)
     local t = { dur = 0, combat = 0, kills = 0, elites = 0, quests = 0, xp = 0, xpQ = 0, xpC = 0, rep = 0, repQ = 0, repC = 0,
-        gold = 0, goldQ = 0, items = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
+        gold = 0, goldQ = 0, itemV = 0, items = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
     if not p then return t end
     local r = p.rec
     if p.live then
@@ -838,11 +851,13 @@ function mod.LiveSummary(p)
             if q == 0 then
                 t.greys = t.greys + a
                 t.greyV = t.greyV + price * a
-            elseif q == 3 or q == 4 then
+                t.itemV = t.itemV + price * a
+            else
                 local w = mod.AuctionPrice(ev[L])
                 w = (w or price) * a
+                t.itemV = t.itemV + w
                 if q == 3 then t.rares, t.rareV = t.rares + a, t.rareV + w
-                else t.epics, t.epicV = t.epics + a, t.epicV + w end
+                elseif q == 4 then t.epics, t.epicV = t.epics + a, t.epicV + w end
             end
         end
     end

@@ -143,7 +143,10 @@ M.Page = function(_, page)
         { value = "near", text = "Nearest first" },
         { value = "name", text = "A - Z" },
     }, gzo, szo)
-    UI.Tooltip(zoCycle, "Order of the zones", "Nearest first: zones on your continent by distance (to the nearest quest objective with Questie, otherwise to the middle of the zone), then other continents, then headers that aren't zones (class quests and the like). Re-sorted while you move.")
+    UI.Tooltip(zoCycle, "Order of the zones", "Quest log: as in your quest log; a zone keeps its place until you reload (new zones go last), so zones don't jump when quests come and go. Nearest first: zones on your continent by distance (to the nearest quest objective with Questie, otherwise to the middle of the zone), then other continents, then headers that aren't zones (class quests and the like). Re-sorted while you move.")
+    local gsv, ssv = Opt("syncView")
+    ZL:Check("Same view on the whole team", gsv, ssv,
+        "Collapsing and expanding zones, quests and objectives, \"Expand all\", the header's [-] / [+] and the zone focus (Ctrl-right-click) change the trackers of the team members in your group too.")
     ZL:Space(4)
     ZL:Note("Quests only teammates have are sorted into their zones too.")
     if mod.HUFCategoriesAvailable() then

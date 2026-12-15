@@ -235,8 +235,14 @@ function mod.Arrange(zones, byZone, ctx)
     local zindex, zrank, zdist = {}, {}, {}
     local player = cfg.zoneOrder == "near" and PlayerWorld() or nil
     local maps = cfg.zoneOrder == "near" and ZoneMaps() or nil
+    -- "Quest log order": a zone keeps the place it first got this session (the
+    -- log's own order moves zones when quests come and go); new zones go last
+    mod.zoneSeq = mod.zoneSeq or { n = 0 }
+    for _, zone in ipairs(zones) do
+        if not mod.zoneSeq[zone] then mod.zoneSeq.n = mod.zoneSeq.n + 1; mod.zoneSeq[zone] = mod.zoneSeq.n end
+    end
     for i, zone in ipairs(zones) do
-        zindex[zone] = i
+        zindex[zone] = (cfg.zoneOrder == "log") and mod.zoneSeq[zone] or i
         zrank[zone] = 0
         if cfg.zoneOrder == "near" then
             -- Questie: the nearest quest of the zone; otherwise the middle of the zone

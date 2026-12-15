@@ -299,14 +299,19 @@ function mod.Scan(announce)
     local key = MMT.PlayerFull()
     if not key then return end
     local quests, order, watched = mod.ReadQuestLog()
-    -- a quest tracked since the last scan: the tracker shows it (opens its zone, Tracker.lua)
-    if scanned then
+    local old = (DB()[key] and DB()[key].quests) or {}
+    -- a quest tracked since the last scan: the tracker shows it (opens its zone,
+    -- Tracker.lua). Only with "Only quests you track" (otherwise it shows already),
+    -- and not when its progress changed too: the game tracks a quest by itself
+    -- on progress, which must not open collapsed zones and quests.
+    if scanned and M.db.onlyWatched then
         for id in pairs(watched) do
-            if not mod.ownWatched[id] then mod.revealQuests[id] = true end
+            if not mod.ownWatched[id] and (not old[id] or EncodeRecord(old[id]) == EncodeRecord(quests[id])) then
+                mod.revealQuests[id] = true
+            end
         end
     end
     mod.ownOrder, mod.ownWatched = order, watched
-    local old = (DB()[key] and DB()[key].quests) or {}
     local changes, parts = {}, {}
     for id, rec in pairs(quests) do
         local enc = EncodeRecord(rec)

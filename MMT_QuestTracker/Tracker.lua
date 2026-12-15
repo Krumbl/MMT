@@ -161,6 +161,27 @@ function mod.ZoneCollapsed(zone)
     return (auto and not auto[zone] and not mod.autoOpened[zone] and not mod.autoOpened["*"]) and true or false
 end
 
+---------------------------------------------------------------------------
+-- The same view on the whole team (option syncView): collapsing, expanding
+-- and the zone focus are sent as the resulting states, and every tracker
+-- applies them to its own lines (quests a member doesn't show are ignored).
+--   QTV:<op>;<op>;...   Z1<zone> / Z0<zone>  zone collapsed / open
+--                       K1<key> / K0<key>    quest "q:<id>" / objective line
+--                       A1 / A0 / A0Q        all zones collapsed / open (Q: quests too)
+--                       F<zone> / F          zone focus / none
+-- (";" and "%" in names are sent as %3B / %25)
+---------------------------------------------------------------------------
+local applyingView = false
+local function Esc(s) return (tostring(s):gsub("[;%%]", function(ch) return ("%%%02X"):format(ch:byte()) end)) end
+local function Unesc(s) return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
+local function SendView(ops)
+    if applyingView or M.db.syncView == false or #ops == 0 or not IsInGroup() then return end
+    local msg = "QTV:" .. table.concat(ops, ";")
+    if #msg > 240 and MMT.SendLong then MMT.SendLong(msg, nil, "NORMAL") else MMT.SendToTeam(msg, true) end
+end
+local function ZoneOp(zone) return (mod.ZoneCollapsed(zone) and "Z1" or "Z0") .. Esc(zone) end
+local function KeyOp(key) return (Collapsed()[key] and "K1" or "K0") .. Esc(key) end
+
 function mod.Toggle(key)
     local c = Collapsed()
     local zone = key:match("^z:(.*)$")
@@ -172,8 +193,10 @@ function mod.Toggle(key)
             c[key] = true
             mod.autoOpened[zone] = nil
         end
+        SendView({ ZoneOp(zone) })
     else
         c[key] = not c[key] or nil
+        SendView({ KeyOp(key) })
     end
     mod.Redraw()
 end
@@ -188,6 +211,7 @@ function mod.SetAllCollapsed(on, zones, quests)
     mod.ResetAutoOpened()
     if on then for _, z in ipairs(zones or {}) do c["z:" .. z] = true end
     else mod.autoOpened["*"] = true end   -- opens the automatically collapsed zones too
+    SendView({ "A" .. (on and "1" or "0") .. (quests and not on and "Q" or "") })
     f.offset = 0
     mod.Redraw()
 end
@@ -200,6 +224,9 @@ function mod.ToggleQuestObjectives(questID, count)
     for oi = 1, count do if not c["o:" .. questID .. ":" .. oi] then allClosed = false end end
     c["q:" .. questID] = nil
     for oi = 1, count do c["o:" .. questID .. ":" .. oi] = (not allClosed) or nil end
+    local ops = { KeyOp("q:" .. questID) }
+    for oi = 1, count do ops[#ops + 1] = KeyOp("o:" .. questID .. ":" .. oi) end
+    SendView(ops)
     mod.Redraw()
 end
 
@@ -211,6 +238,9 @@ function mod.ToggleZoneQuests(zone, questIDs)
     c["z:" .. zone] = nil
     mod.autoOpened[zone] = true
     for _, id in ipairs(questIDs) do c["q:" .. id] = (not allClosed) or nil end
+    local ops = { ZoneOp(zone) }
+    for _, id in ipairs(questIDs) do ops[#ops + 1] = KeyOp("q:" .. id) end
+    SendView(ops)
     mod.Redraw()
 end
 
@@ -218,9 +248,38 @@ end
 -- Kept in the tracker only (the quest log's tracked quests stay as they are).
 function mod.FocusZone(zone)
     if M.store.focusZone == zone then M.store.focusZone = nil else M.store.focusZone = zone end
+    SendView({ "F" .. Esc(M.store.focusZone or "") })
     f.offset = 0
     mod.Redraw()
 end
+
+-- a teammate changed its tracker's view: the same here
+local function ApplyView(body)
+    local c = Collapsed()
+    applyingView = true
+    for op in body:gmatch("[^;]+") do
+        local kind, rest = op:sub(1, 2), Unesc(op:sub(3))
+        if kind == "Z1" then c["z:" .. rest] = true; mod.autoOpened[rest] = nil
+        elseif kind == "Z0" then c["z:" .. rest] = nil; mod.autoOpened[rest] = true
+        elseif kind == "K1" then c[rest] = true
+        elseif kind == "K0" then c[rest] = nil
+        elseif kind == "A1" or kind == "A0" then
+            mod.SetAllCollapsed(kind == "A1", mod.lastZones, rest == "Q")
+        elseif op:sub(1, 1) == "F" then
+            local zone = Unesc(op:sub(2))
+            M.store.focusZone = zone ~= "" and zone or nil
+            f.offset = 0
+        end
+    end
+    applyingView = false
+    mod.Redraw()
+end
+M:Listen("TEAM_MESSAGE", function(key, sender, text)
+    local body = text:match("^QTV:(.*)$")
+    if not body or M.db.syncView == false then return end
+    M:Debug("tracker view from %s: %s", MMT.Repr(key), body)
+    ApplyView(body)
+end)
 
 ---------------------------------------------------------------------------
 -- Colours / text helpers
@@ -581,6 +640,7 @@ function mod.BuildEntries()
     mod.activeHere = (others == "hide") and current or nil
     mod.autoCollapse = (others == "collapse") and current or nil
 
+    mod.lastZones = zones
     local sig, shown = {}, {}
     for _, zone in ipairs(zones) do
       sig[#sig + 1] = zone .. ":" .. table.concat(byZone[zone], ",")

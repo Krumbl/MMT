@@ -65,6 +65,7 @@ local M = MMT.NewModule({
         classColors   = true,     -- member names in class colour
         levelColors   = true,     -- [level] in quest difficulty colour
         showTimers    = true,     -- the time left of timed quests behind the quest line
+        syncView      = true,     -- collapsing / expanding / zone focus go to the team's trackers too (QTV)
         -- order (Arrange.lua)
         currentZoneFirst = false, -- the zone you are in on top
         otherZones    = "show",   -- show | collapse | hide (while the zone you are in has quests)

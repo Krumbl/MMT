@@ -572,15 +572,19 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     quest menu for a tracked quest. A quest that isn't tracked gets a menu with the same
     entries (open in the quest log, track, share in a group, abandon) plus link in chat;
     a teammate's quest has link in chat and, in a group, "Ask <name> to share" for each
-    teammate who has it (as the sharing window's Ask button). A quest you start tracking
-    is shown: its zone and the quest open, also a zone collapsed or hidden automatically
-    or by a zone focus.
+    teammate who has it (as the sharing window's Ask button). With "Only quests you track",
+    a quest you start tracking is shown: its zone and the quest open, also a zone collapsed
+    or hidden automatically or by a zone focus (not when the game tracks it by itself on
+    progress).
   - Zone: Ctrl-click collapses / expands all its quests (only the quest names),
     Ctrl-right-click shows only that zone (again: all zones). The quest log's tracked
     quests aren't changed by this.
+  - "Same view on the whole team" (Order tab, on): collapsing / expanding and the zone
+    focus change the trackers of the team members in the group too.
   Order (own tab; by default everything as in the quest log): the zone you are in first;
   the other zones shown, collapsed (open one with its +, until the next zone change) or
-  hidden while the zone you are in has quests; zones in quest-log order, nearest first
+  hidden while the zone you are in has quests; zones in quest-log order (a zone keeps its
+  place until reload, new zones go last), nearest first
   (your continent, by distance to the middle of the zone or, with Questie loaded, to the
   nearest open objective) or A - Z; quests in a zone in quest-log order, by level, by team progress or nearest
   first (needs Questie); quests ready to turn in in order, on top or at the bottom.

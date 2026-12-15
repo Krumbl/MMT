@@ -45,19 +45,22 @@ f.bg:SetAllPoints()
 f.rows = {}
 f.offset = 0
 
--- a new scale (the Scale slider, HUF's corner grips / Shift + drag) keeps the top-left
--- corner where it is on the screen: SetPoint's offsets are in the window's own units, so
--- they grow and shrink with its scale (the window flew towards the bottom-left corner)
+-- The window is held by its top corner on its side of the screen (TOPLEFT in the left
+-- half, TOPRIGHT in the right half, offsets from the screen's bottom-left), so a window
+-- snapped to an edge stays there. A new scale (the Scale slider, HUF's corner grips /
+-- Shift + drag) keeps that corner in place: SetPoint's offsets are in the window's own
+-- units and grow and shrink with its scale (the window flew towards the bottom-left).
+local function Held(p) return p and (p[1] == "TOPLEFT" or p[1] == "TOPRIGHT") and p[2] == "BOTTOMLEFT" end
 do
     local SetScale = f.SetScale
     function f:SetScale(s)
         local old = self:GetScale() or 1
         SetScale(self, s)
         local p = M.db and M.db.point
-        if type(s) == "number" and s > 0 and old ~= s and p and p[1] == "TOPLEFT" and p[2] == "BOTTOMLEFT" then
+        if type(s) == "number" and s > 0 and old ~= s and Held(p) then
             p[3], p[4] = p[3] * old / s, p[4] * old / s
             self:ClearAllPoints()
-            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p[3], p[4])
+            self:SetPoint(p[1], UIParent, "BOTTOMLEFT", p[3], p[4])
         end
     end
 end
@@ -1212,14 +1215,17 @@ local function Draw()
     f:SetSize(cfg.width, height)
     -- the top edge stays put: the header doesn't move as the list grows, shrinks or is
     -- folded away. A position saved from another anchor (a drag, unlock mode, the
-    -- default) becomes the top-left corner as it is now, once.
+    -- default) becomes the top corner on the window's side of the screen, once (Held).
+    -- (also when it now stands in the other half: the corner of that side)
     local p = cfg.point
-    if not dragging and not (p and p[1] == "TOPLEFT" and p[2] == "BOTTOMLEFT") then
-        local l, t = f:GetLeft(), f:GetTop()
-        if l and t then
-            cfg.point = { "TOPLEFT", "BOTTOMLEFT", math.floor(l + 0.5), math.floor(t + 0.5) }
+    local l, r, t = f:GetLeft(), f:GetRight(), f:GetTop()
+    local W = UIParent:GetWidth() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+    if not dragging and l and r and t and W and W > 0 then
+        local right = (l + r) / 2 > W / 2
+        if not Held(p) or p[1] ~= (right and "TOPRIGHT" or "TOPLEFT") then
+            cfg.point = { right and "TOPRIGHT" or "TOPLEFT", "BOTTOMLEFT", right and r or l, t }
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cfg.point[3], cfg.point[4])
+            f:SetPoint(cfg.point[1], UIParent, "BOTTOMLEFT", cfg.point[3], cfg.point[4])
         end
     end
     if scrolls and maxOffset > 0 then

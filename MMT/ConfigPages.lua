@@ -566,6 +566,10 @@ ns.RegisterPage("team", "Team", function(page)
         end
         SetMode(v)
     end)
+    -- own names per character (Warrior 1 -> Warr1)
+    local ownBtn
+    ownBtn = P:Button("Own names per character...", function() ns.ToggleOwnNames(ownBtn) end)
+    UI.Tooltip(ownBtn, "Own names", "A name of your own for any character (\"Warrior 1\" -> \"Warr1\"), shown instead of the setting's name everywhere MMT shows names. Characters left empty keep the setting's name. Not used with \"Full name\". Sent to the team with the Team settings.")
     local gd, sd = Opt("privacy", "debugFull")
     P:Check("Keep full names in debug logs", gd, sd,
         "Off: names in the debug log and report are replaced by the names shown above (\"Slot 1\" when that is the full name). For reports you post somewhere.")
@@ -1363,6 +1367,77 @@ end)
 ---------------------------------------------------------------------------
 -- FTL
 ---------------------------------------------------------------------------
+-- Own names (Team > Privacy): a name per character, shown instead of the setting's
+-- (ns.SetOwnName, Core.lua). One row per team member: the setting's name, then a box.
+local ownPopup
+function ns.ToggleOwnNames(owner)
+    if ownPopup and ownPopup:IsShown() then ownPopup:Hide() return end
+    if not ownPopup then
+        local p = CreateFrame("Frame", nil, UIParent)
+        p:SetFrameStrata("FULLSCREEN_DIALOG")
+        p:SetClampedToScreen(true)
+        p:EnableMouse(true)
+        p:SetWidth(300)
+        UI.Fill(p, 0.06, 0.06, 0.07, 0.97)
+        UI.Border(p, A[1], A[2], A[3], 0.6)
+        local title = UI.Label(p, "Own names", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 10, -8)
+        local close = UI.TextButton(p, "x", function() p:Hide() end, 18)
+        close:SetPoint("TOPRIGHT", -4, -4)
+        p.rows = {}
+        p.footer = UI.Label(p, "Empty: the name from \"Show characters by\". Enter or clicking elsewhere keeps a name; it goes to the team with the Team settings (Sync). Not used with \"Full name\".")
+        p.footer:SetTextColor(0.6, 0.6, 0.6)
+        p.footer:SetWidth(280)
+        p.footer:SetJustifyH("LEFT")
+        UI.CloseOnEscape(p)
+        p:SetScript("OnHide", function(self)
+            for _, row in ipairs(self.rows) do row.box:ClearFocus() end
+        end)
+        ownPopup = p
+    end
+    local p = ownPopup
+    local members = ns.SortedMembers()
+    local y = -30
+    for i, key in ipairs(members) do
+        local row = p.rows[i]
+        if not row then
+            row = {}
+            row.label = UI.Label(p, "")
+            row.label:SetWidth(110)
+            row.label:SetJustifyH("LEFT")
+            row.box = UI.EditBox(p, 166, "", function(text, box) ns.SetOwnName(box.key, text) box:ClearFocus() end)
+            row.box:SetMaxLetters(24)
+            row.box:HookScript("OnEditFocusLost", function(box)
+                if box.key and box:GetText() ~= (ns.OwnName(box.key) or "") then ns.SetOwnName(box.key, box:GetText()) end
+            end)
+            p.rows[i] = row
+        end
+        local m = ns.db.team[key]
+        local c = m and m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
+        row.label:SetText(ns.AutoName(key))
+        if c then row.label:SetTextColor(c.r, c.g, c.b) else row.label:SetTextColor(1, 1, 1) end
+        row.box.key = key
+        row.box:SetText(ns.OwnName(key) or (ns.db.privacy.names and ns.db.privacy.names[key]) or "")
+        row.box:UpdatePlaceholder()
+        row.label:ClearAllPoints()
+        row.label:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y - 4)
+        row.box:ClearAllPoints()
+        row.box:SetPoint("TOPLEFT", p, "TOPLEFT", 124, y)
+        row.label:Show() row.box:Show()
+        y = y - (UI.ROW + 2)
+    end
+    for i = #members + 1, #p.rows do p.rows[i].label:Hide() p.rows[i].box:Hide() end
+    p.footer:ClearAllPoints()
+    p.footer:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y - 4)
+    p:SetHeight(-y + 4 + (p.footer:GetStringHeight() or 12) + 10)
+    local parent, own = UIParent:GetEffectiveScale(), owner:GetEffectiveScale()
+    p:SetScale((parent > 0) and own / parent or 1)
+    p:SetFrameLevel(owner:GetFrameLevel() + 20)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", owner, "TOPRIGHT", 8, 0)
+    p:Show()
+end
+
 -- Team windows: exceptions (TeamWindows.lua). Opened by the gear next to "Team
 -- windows show on" (FTL page) and by "Lead window only..." on the Info window and
 -- the quest tracker pages (where the former "Lead window only" box was).

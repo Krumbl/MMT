@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.4.17: core addon (MMT) plus optional modules (MMT_*).
+Version 1.4.19: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -81,6 +81,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   everything MMT shows: windows, settings, tooltips, its chat lines and raid warnings.
   Real names are only used where the game needs them (macros, invites, whispers, team
   communication). `/mmt leader` also understands the shown name (`/mmt leader Druid 2`).
+  **Own names per character...** sets a name of your own for any character ("Warrior 1" ->
+  "Warr1", up to 24 letters), shown instead everywhere MMT shows names (not with "Full
+  name"); empty keeps the setting's name. The names go to the team with the Team settings.
   "Keep full names in debug logs" (on by default): off replaces them in the debug log
   and report. "Hide names outside MMT too" (off by default, not with "Full name"):
   replaces your team's names in chat (all chat windows; clicking a name still whispers

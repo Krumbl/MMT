@@ -110,6 +110,7 @@ ns.defaults = {
         hideOutside = false,     -- also replace names in Blizzard frames, chat and tooltips
         worldNames  = "NAMEPLATES", -- with hideOutside, the game's names above characters:
                                  -- NAMEPLATES (friendly nameplates on, own name off) | HIDE (friendly player names off)
+        names       = {},        -- [teamKey] = own name ("Warr1"): shown instead, in every mode but FULL
     },
 
     -- room and breath warnings (Warnings.lua): shown on the leader's client

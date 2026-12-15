@@ -379,7 +379,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     (the running session, this character's other sessions of the day, earlier days) and
     filters Source (Corpse, Quest, Gathered, Other), Type (Money, Equipment, Other Items /
     Experience, Reputation) and Character (ALL). Items/Gold: Time | Source | Source Name |
-    count x item or coins | Worth (greys: vendor price, else Auctionator's) | Character
+    count x item or coins | Worth (greys: vendor price; other items the looter's
+    Auctionator price, else its vendor price - sent with the loot sources, so an item the
+    master looter gave to another character has it too; else the recipient's) | Character
     (who got it; with master loot the character it was given to). XP/Reputation: Time |
     Type | Source | Source Name | Gained | Faction | Character. Hover an item for its
     tooltip, shift-click links it.
@@ -552,6 +554,19 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   someone loots a mob, who still needs a quest item it drops is named with the item
   (which mob drops what: the looter's loot window, a list learned from the team's loot
   windows, and Questie when loaded). Only team members with this module count.
+  Loot Retry (Boss Loot tab, right): several team members opening the same corpse at
+  once (a quest item each of them can loot) - the game lets only one of them loot it.
+  Addons can't open a loot window (each try needs your key press), so MMT makes the next
+  press work: "Retry a busy corpse" (on) closes the empty loot window (or reacts to the
+  game's "busy" error) and tells the team (LRW); "Free the corpse for the others" (on):
+  the member whose window holds that corpse takes its own quest items and closes it once
+  its master loot is handed out (never on the FTL leader), and a closed window tells the
+  team the corpse is free (LRF); a member that got its loot after a failed try says so
+  (LRS). "\"Loot again\" reminder" (on): "Loot again: Moira, Nylra" as raid warning text
+  with a sound where the boss loot reminders show, once the corpse is free (or 3 seconds
+  after the failed try), for up to 20 seconds. The debug log has every loot window (items,
+  source, the dead unit, what the game says about the corpse) and the game's errors near
+  looting; /mmt debug the counters.
 - **Quest Tracker** (module): replaces the Blizzard quest tracker with a team tracker:
   Zone > [Level] Quest > Objective > one row per team member with their progress
   ("3/8", "done", "completed" when that character already turned it in, "not on quest").

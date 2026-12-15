@@ -4,8 +4,8 @@
 --   XP/Reputation:  Time | Type | Source | Source Name | Gained | Faction | Character
 -- Filters: source, type and character. A dropdown picks the period: the running
 -- session, this character's other sessions of the day, or an earlier day (30 days).
--- Worth: greys their vendor price, other items Auctionator's price when it is loaded
--- and knows one. Character: who got it (with master loot: the character the master
+-- Worth: greys their vendor price, other items the looter's worth (its Auctionator
+-- price, else the vendor price), else the recipient's, else this client's. Character: who got it (with master loot: the character the master
 -- looter gave it to).
 
 local _, mod = ...
@@ -253,8 +253,11 @@ local function Build()
             local link = ev[EV.L] and ev[EV.K] == "i" and ev[EV.L]:match("|H(item:[^|]+)|h")
             if link then
                 GameTooltip:SetHyperlink(link)
-                local w, how = mod.LiveItemWorth(ev)
-                if w then GameTooltip:AddLine(("Worth: %s (%s)"):format(mod.Money(w), how == "vendor" and "vendor price" or "Auctionator"), 1, 1, 1) end
+                local w, how, byLooter = mod.LiveItemWorth(ev)
+                if w then
+                    GameTooltip:AddLine(("Worth: %s (%s%s)"):format(mod.Money(w), how == "vendor" and "vendor price" or "Auctionator",
+                        byLooter and ", by the looter" or ""), 1, 1, 1)
+                end
             else
                 GameTooltip:SetText(date("%Y-%m-%d %H:%M:%S", ev[EV.T]))
                 GameTooltip:AddLine(MMT.ShownName(ev[EV.C] or "?"), 1, 1, 1)

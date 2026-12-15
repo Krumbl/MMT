@@ -29,6 +29,9 @@
 -- 7. Never loot: items ticked "in Loot" on MMT's Exclusion List, and what
 --    other addons ask for (MMT.RegisterLootSkip), are left on the corpse (not
 --    handed out, not looted).
+-- 9. Loot retry (LootRetry.lua): several team members opening one corpse at once -
+--    the empty windows close, the corpse is freed sooner and "Loot again: ..." names who
+--    still has to loot it.
 -- 8. Boss loot reminder (BossLoot.lua, BossLootWindow.lua, QuestLoot.lua): after a
 --    dungeon or raid boss dies, the leader is told who of the team still has loot on
 --    it (also the daily Tarnished Undermine Real and quest items), with a small
@@ -99,6 +102,10 @@ local M = MMT.NewModule({
         blWindow  = true,              -- the loot window (BossLootWindow.lua)
         blRaid    = true,              -- raid warning text
         blSound   = true,              -- raid warning sound
+        -- loot retry (LootRetry.lua)
+        lrOn      = true,              -- a failed loot try (corpse busy): close the empty window, tell the team
+        lrYield   = true,              -- a team member waits for my corpse: take my quest items, close my window (not on the FTL leader)
+        lrCue     = true,              -- "Loot again: ..." where the boss loot reminders show
     },
 })
 -- per character, not shared by the settings sync: today's Reals, the learned quest drops
@@ -1597,6 +1604,7 @@ local function ChooseByHook(slot, link, planned, isQuest)
 end
 
 local busy = false
+function mod.LootBusy() return busy end   -- (LootRetry.lua: master loot is being handed out)
 local loggedFrames = false   -- the frame / addon details are logged once per loot window
 local handedOut = {}   -- [slot] = true: MMT gave this slot away in the open loot window
 local retried = {}     -- [slot] = true: handed out again after the game refused it (UI_ERROR_MESSAGE)

@@ -414,12 +414,25 @@ function mod.BossLootTab(panel, PANEL_H)
     Dep(L:Check("Quest items on other mobs too", function() return M.db.blMobs end, function(v) M.db.blMobs = v and true or false end,
         "After someone loots a mob, everyone who needs a quest item it drops checks whether the corpse still has loot for them - the reminder names them with the item. Which mob drops what: the looter's own loot window, a list learned from the team's loot windows, and Questie when it is loaded."))
 
-    local rt, R = Tile(panel, X2, 0, TILE_W, PANEL_H, "How it works", "Interface\\Icons\\INV_Misc_Note_01")
-    R:Note("Each character watches the boss it fought and, after the kill, asks the game whether the corpse still has loot for it - after each loot window and every few seconds - and tells the team. When the game hides the boss, the first loot window after the kill tells which corpse it is; the team shares the corpse, so one that never targeted the boss counts too.")
-    R:Note("The reminder names everyone who still has loot on it: a chat line, raid warning text and sound, a little after the kill and then again, for up to 5 minutes - until \"Everyone has looted ...\". A wipe or a boss with nothing for anyone says nothing.")
-    R:Note("A Tarnished Undermine Real or a quest item left on the boss is named with it. Bosses that give a daily Real count it right at the kill; who already had it today (also as Nova Instance Tracker recorded it) is shown as done. Only team members with this module count.")
+    -- Loot Retry (LootRetry.lua), then how the reminder works
+    local LR_H = 176
+    local _, LR = Tile(panel, X2, 0, TILE_W, LR_H, "Loot Retry", "Interface\\Icons\\INV_Misc_Bag_08")
+    local lrDeps = {}
+    LR:Check("Retry a busy corpse", function() return M.db.lrOn ~= false end, function(v) M.db.lrOn = v and true or false MMT.Refresh() end,
+        "Several team members opening the same corpse at once (a quest item each of them can loot): the game lets only one of them loot it. The others' empty loot window closes at once, so pressing your loot key again works right away, and the team is told who still has to loot. (Addons can't open a loot window themselves: each try needs your key press.)")
+    lrDeps[#lrDeps + 1] = LR:Check("Free the corpse for the others", function() return M.db.lrYield ~= false end, function(v) M.db.lrYield = v and true or false end,
+        "When a team member waits for the corpse in this character's loot window, it takes its own quest items and closes the window (after the master loot is handed out). Never on the character you play (the FTL leader).")
+    lrDeps[#lrDeps + 1] = LR:Check("\"Loot again\" reminder", function() return M.db.lrCue ~= false end, function(v) M.db.lrCue = v and true or false end,
+        "\"Loot again: Moira, Nylra\" as raid warning text with a sound, once the corpse is free (or 3 seconds after the failed try), on the character set in \"Show the reminder\".")
+    LR:Note("|cff999999Press your loot key again until everyone has looted.|r")
+
+    local _, R = Tile(panel, X2, -(LR_H + 8), TILE_W, PANEL_H - LR_H - 8, "How it works", "Interface\\Icons\\INV_Misc_Note_01")
+    R:Note("Each character watches the boss it fought and, after the kill, asks the game whether its corpse still has loot for it (after each loot window and every few seconds) and tells the team. When the game hides the boss, the first loot window after the kill tells which corpse it is.")
+    R:Note("The reminder names everyone with loot left: chat line, raid warning text and sound, a little after the kill and again, for up to 5 minutes, until \"Everyone has looted ...\".")
+    R:Note("A Tarnished Undermine Real or a quest item left on the boss is named with it; who already had today's Real (also as Nova Instance Tracker recorded it) counts as done. Only team members with this module count.")
     return function()
         for _, w in ipairs(deps) do w:SetAlpha(M.db.bossLoot and 1 or 0.4) end
+        for _, w in ipairs(lrDeps) do w:SetAlpha(M.db.lrOn ~= false and 1 or 0.4) end
     end
 end
 
@@ -517,6 +530,7 @@ function M.Report(_, add)
     if mod.StackCacheReport then mod.StackCacheReport(add) end
     if mod.DejunkReport then mod.DejunkReport(add) end
     if mod.BossLootReport then mod.BossLootReport(add) end
+    if mod.LootRetryReport then mod.LootRetryReport(add) end
     local never = {}
     for _, e in ipairs(MMT.db.exclusions or {}) do if e.loot then never[#never + 1] = tostring(e.itemID) end end
     local others = {}

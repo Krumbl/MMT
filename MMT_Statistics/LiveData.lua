@@ -20,7 +20,10 @@
 --     ev   = { event, ... } }
 --   event = { [1] time(), [2] kind, [3] source, [4] source name, [5] amount,
 --             [6] character key, [7] item link | faction, [8] vendor price per item,
---             [9] quality, [10] 1 = equippable, [11] quest ID }
+--             [9] quality, [10] 1 = equippable, [11] quest ID,
+--             [12] worth per item, [13] where it came from: "A" / "V" the looter's
+--             Auctionator / vendor price, "a" / "v" the recipient's (when the looter's
+--             didn't arrive) }
 --   kind:   "m" money (copper), "i" item (count), "x" experience, "r" reputation,
 --           "q" quest turned in (amount 1)
 --   source: "C" corpse, "Q" quest, "G" gathered (nodes, chests, skinning, fishing), "O" other
@@ -29,8 +32,9 @@
 -- (out of combat, every 15 seconds at most, lowest priority); every client keeps
 -- the events of the whole team:
 --   LSE:<packed { ev = { event without [6] } }>         this character's new events
---   LSRC:<packed { { item ID, source, name }, ... }>    the sources of a loot window's
---       items (master / group loot: the item reaches another character later)
+--   LSRC:<packed { { item ID, source, name, worth, "A"|"V" }, ... }>   the sources of a
+--       loot window's items and their worth by the looter (master / group loot: the item
+--       reaches another character later, which may have no Auctionator)
 
 local _, mod = ...
 local MMT = MMT
@@ -40,8 +44,8 @@ local Safe, IsSecret = MMT.Safe, MMT.IsSecret
 local function Plain(v) if v == nil or IsSecret(v) then return nil end return v end
 
 mod.LIVE_DAYS = 30
-local T, K, S, N, AMT, C, L, V, Q, E, QID = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
-mod.EV = { T = T, K = K, S = S, N = N, A = AMT, C = C, L = L, V = V, Q = Q, E = E, QID = QID }
+local T, K, S, N, AMT, C, L, V, Q, E, QID, W, WH = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+mod.EV = { T = T, K = K, S = S, N = N, A = AMT, C = C, L = L, V = V, Q = Q, E = E, QID = QID, W = W, WH = WH }
 mod.SOURCE_NAMES = { C = "Corpse", Q = "Quest", G = "Gathered", O = "Other" }
 
 ---------------------------------------------------------------------------
@@ -368,6 +372,15 @@ local function LootMethod()
     end
 end
 
+-- the worth of one item by this client: Auctionator's price, else the vendor price;
+-- worth, "A" | "V" (nil: not known yet)
+local function OwnWorth(link)
+    local a = mod.AuctionPrice and mod.AuctionPrice(link)
+    if a then return a, "A" end
+    local q, price = ItemFacts(link)
+    if q then return price or 0, "V" end
+end
+
 M:On("LOOT_OPENED", function()
     lootOpen = true
     wipe(lootItems)
@@ -380,8 +393,9 @@ M:On("LOOT_OPENED", function()
         local link = Plain(Safe(GetLootSlotLink, slot))
         local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
         if id then
-            lootItems[id] = { s = s, n = name, t = now }
-            if #send < 10 then send[#send + 1] = { id, s, name } end
+            local w, how = OwnWorth(link)
+            lootItems[id] = { s = s, n = name, t = now, w = w, how = how }
+            if #send < 10 then send[#send + 1] = { id, s, name, w, how } end
         end
         local kind = Plain(Safe(GetLootSlotType, slot))
         if kind == (Enum and Enum.LootSlotType and Enum.LootSlotType.Money or 2) then
@@ -408,7 +422,7 @@ M:On("LOOT_OPENED", function()
     if #send > 0 and IsInGroup() and M.db.liveShare ~= false and method and (method:find("master") or method:find("group")
         or method:find("need")) then
         stats.srcSent = stats.srcSent + 1
-        MMT.SendToTeam("LSRC:" .. MMT.Pack(MMT.Serialize(send)), true, "BULK")
+        MMT.SendToTeam("LSRC:" .. MMT.Pack(MMT.Serialize(send)), true, "NORMAL")
     end
 end)
 M:On("LOOT_CLOSED", function()
@@ -423,9 +437,9 @@ local function ItemSource(link)
     if not id then return "O", nil end
     local now = GetTime()
     local e = lootItems[id]
-    if e and (lootOpen or now - e.t < 15) then return e.s, e.n end
+    if e and (lootOpen or now - e.t < 15) then return e.s, e.n, e.w, e.how end
     e = remoteSrc[id]
-    if e and now - e.t < 180 then return e.s, e.n end
+    if e and now - e.t < 180 then return e.s, e.n, e.w, e.how end
     local gather, target = GatherCast()
     if gather then return "G", target end
     return "O", nil
@@ -593,6 +607,11 @@ local function FillItem(ev, link, tries)
     local q, price, equip = ItemFacts(link)
     if q then
         ev[Q], ev[V], ev[E] = q, price, equip
+        -- no worth from the looter: this client's (lower case: the recipient's)
+        if ev[W] == nil then
+            local w, how = OwnWorth(link)
+            if w then ev[W], ev[WH] = w, how:lower() end
+        end
         Changed()
         return
     end
@@ -611,18 +630,18 @@ M:On("CHAT_MSG_LOOT", function(text)
             local link = item:match("(|c[^|]*|Hitem:.-|h%[.-%]|h|r)") or item:match("(|Hitem:.-|h%[.-%]|h)")
                 or item:match("(|Hitem:.-|h)")
             if not link then return end
-            local s, name
+            local s, name, w, how
             if p[2] then
                 -- pushed: a quest reward, else nothing bought or sent
                 local qn = RecentQuest(3) or (questTitle and questTitleAt and GetTime() - questTitleAt < 10 and questTitle)
                 if qn then s, name = "Q", qn
                 elseif mod.RecentWindow and (mod.RecentWindow("merchant") or mod.RecentWindow("mail")
                     or mod.RecentWindow("trade") or mod.RecentWindow("auction") or mod.RecentWindow("guildbank")) then return
-                else s, name = ItemSource(link) end
+                else s, name, w, how = ItemSource(link) end
             else
-                s, name = ItemSource(link)
+                s, name, w, how = ItemSource(link)
             end
-            local ev = Record("i", s, name, tonumber(count) or 1, { [L] = link })
+            local ev = Record("i", s, name, tonumber(count) or 1, { [L] = link, [W] = w, [WH] = how })
             if ev then FillItem(ev, link) end
             return
         end
@@ -746,7 +765,21 @@ M:Listen("TEAM_MESSAGE", function(key, _, text)
         local now = GetTime()
         for _, r in ipairs(t) do
             if type(r) == "table" and type(r[1]) == "number" and type(r[2]) == "string" then
-                remoteSrc[r[1]] = { s = r[2], n = type(r[3]) == "string" and r[3] or nil, t = now }
+                local e = { s = r[2], n = type(r[3]) == "string" and r[3] or nil, t = now,
+                    w = type(r[4]) == "number" and r[4] or nil, how = (r[5] == "A" or r[5] == "V") and r[5] or nil }
+                remoteSrc[r[1]] = e
+                -- an item that got here first: the looter's source and worth now
+                if cur then
+                    local list, me, limit = Day(curDay).ev, Me(), time() - 120
+                    for i = #list, math.max(1, #list - 60), -1 do
+                        local ev = list[i]
+                        if ev[T] < limit then break end
+                        if ev[K] == "i" and ev[C] == me and type(ev[L]) == "string" and tonumber(ev[L]:match("item:(%d+)")) == r[1] then
+                            if e.w and (ev[W] == nil or (type(ev[WH]) == "string" and ev[WH]:match("%l"))) then ev[W], ev[WH] = e.w, e.how end
+                            if ev[S] == "O" and not ev[N] then ev[S], ev[N] = e.s, e.n end
+                        end
+                    end
+                end
             end
         end
         stats.srcReceived = stats.srcReceived + 1
@@ -858,14 +891,21 @@ function mod.LiveItemOf(ev)
     return ev[Q], ev[V] or 0, ev[E]
 end
 
--- worth of an item event: greys their vendor price, else Auctionator's price
--- (nil: unknown); second value: "vendor" | "auction"
+-- worth of an item event: greys their vendor price; other items the looter's worth
+-- (its Auctionator price, else the vendor price), else the recipient's, else this
+-- client's Auctionator / vendor price (nil: unknown); second value: "vendor" |
+-- "auction", third: true when it is the looter's
 function mod.LiveItemWorth(ev)
     local q, price = mod.LiveItemOf(ev)
     local n = ev[AMT] or 1
     if q == 0 then return price * n, "vendor" end
+    if type(ev[W]) == "number" then
+        local how = type(ev[WH]) == "string" and ev[WH] or "V"
+        return ev[W] * n, how:upper() == "A" and "auction" or "vendor", how == "A" or how == "V"
+    end
     local a = ev[L] and mod.AuctionPrice(ev[L])
     if a then return a * n, "auction" end
+    if q then return price * n, "vendor" end
     return nil
 end
 
@@ -907,8 +947,7 @@ function mod.LiveSummary(p)
                 t.greyV = t.greyV + price * a
                 t.itemV = t.itemV + price * a
             else
-                local w = mod.AuctionPrice(ev[L])
-                w = (w or price) * a
+                local w = mod.LiveItemWorth(ev) or 0
                 t.itemV = t.itemV + w
                 if q == 3 then t.rares, t.rareV = t.rares + a, t.rareV + w
                 elseif q == 4 then t.epics, t.epicV = t.epics + a, t.epicV + w
@@ -955,7 +994,7 @@ function mod.LiveReport(add)
         local a = ev[AMT] or 1
         if q == nil then r.u = r.u + a
         elseif q == 0 then r.g, r.gv = r.g + a, r.gv + price * a
-        else r.o, r.ov = r.o + a, r.ov + ((ev[L] and mod.AuctionPrice(ev[L])) or price) * a end
+        else r.o, r.ov = r.o + a, r.ov + (mod.LiveItemWorth(ev) or 0) end
     end
     for key, r in pairs(per) do
         add(("    items %s: greys %d / %s, others %d / %s%s"):format(MMT.Repr(key), r.g, mod.Money(r.gv), r.o, mod.Money(r.ov),

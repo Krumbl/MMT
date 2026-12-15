@@ -45,6 +45,23 @@ f.bg:SetAllPoints()
 f.rows = {}
 f.offset = 0
 
+-- a new scale (the Scale slider, HUF's corner grips / Shift + drag) keeps the top-left
+-- corner where it is on the screen: SetPoint's offsets are in the window's own units, so
+-- they grow and shrink with its scale (the window flew towards the bottom-left corner)
+do
+    local SetScale = f.SetScale
+    function f:SetScale(s)
+        local old = self:GetScale() or 1
+        SetScale(self, s)
+        local p = M.db and M.db.point
+        if type(s) == "number" and s > 0 and old ~= s and p and p[1] == "TOPLEFT" and p[2] == "BOTTOMLEFT" then
+            p[3], p[4] = p[3] * old / s, p[4] * old / s
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p[3], p[4])
+        end
+    end
+end
+
 local function SavePosition(self)
     self:StopMovingOrSizing()
     local point, _, relPoint, x, y = self:GetPoint()

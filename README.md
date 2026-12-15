@@ -367,11 +367,12 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     team members in the group (or alone) it counts the whole team: every team member that
     was in the group during the session. Two buttons under the title: "Extended view" /
     "Simple view" and "Session Details".
-    Simple view: Session (hh:mm:ss), Kills, XP (click it: Rep), Gold (GG.SS).
+    Simple view: Session (hh:mm:ss), Kills, XP (click it: Rep), Gold (GG.SS: coins, quest
+    rewards and the items' worth), Gold / Hr.
     Extended view: Session, in Combat, Kills (elites), Quests, XP / Rep, XP / Rep from
-    Quests, Gold, Items (looted, gathered, chests, quest rewards), Greys / vendor value,
-    Rares / worth, Epics / worth (Auctionator's price when it is loaded, else the vendor
-    price). Kills are the group's kills (counted once); a quest the team turned in together
+    Quests, Gold, Gold / Hr, Gold (raw) (only the coins looted from NPCs), Items (looted,
+    gathered, chests, quest rewards), Greys / vendor value, Whites & Greens, Rares and
+    Epics / worth (Auctionator's price when it is loaded, else the vendor price). Kills are the group's kills (counted once); a quest the team turned in together
     counts once; XP, reputation, gold and items add up the characters. Tooltips: from
     kills / quests / other and per hour.
     Session Details: tabs Items/Gold and XP/Reputation, newest first, with a Period dropdown

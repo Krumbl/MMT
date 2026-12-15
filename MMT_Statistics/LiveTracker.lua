@@ -233,10 +233,10 @@ local function ShowRep() return M.db.liveXPRep == "REP" end
 
 -- the rows of a view, top to bottom
 local function RowIds()
-    if not Extended() then return { "session", "kills", "xp", "gold" } end
-    return { "session", "combat", "kills", "quests", "xp", "xpq", "gold", "items", "greys", "commons", "rares", "epics" }
+    if not Extended() then return { "session", "kills", "xp", "gold", "goldh" } end
+    return { "session", "combat", "kills", "quests", "xp", "xpq", "gold", "goldh", "goldraw", "items", "greys", "commons", "rares", "epics" }
 end
-local MAX_ROWS = 12
+local MAX_ROWS = 14
 
 local sum, sumAt = nil, 0   -- the last LiveSummary and when it was made
 local sumDirty = true
@@ -273,6 +273,8 @@ local function RowText(id, t)
         return "XP from Quests", Thousands(t.xpQ)
     end
     if id == "gold" then return "Gold", GS(t.gold + t.itemV) end
+    if id == "goldh" then return "Gold / Hr", t.dur >= 60 and GS((t.gold + t.itemV) / t.dur * 3600) or "-" end
+    if id == "goldraw" then return "Gold (raw)", GS(t.goldC) end
     if id == "items" then return "Items", Thousands(t.items) end
     if id == "greys" then return "Greys", Thousands(t.greys) .. " / " .. GS(t.greyV) end
     if id == "commons" then return "Whites & Greens", Thousands(t.commons) .. " / " .. GS(t.commonV) end
@@ -321,6 +323,11 @@ local function RowTip(id)
         if t.dur >= 60 then GameTooltip:AddDoubleLine("per hour", mod.Money(math.floor((t.gold + t.itemV) / t.dur * 3600)), 1, 1, 1, 1, 1, 1) end
         GameTooltip:AddLine("Coins and quest rewards plus the worth of the items: greys their vendor price, other items "
             .. (mod.AuctionatorLoaded() and "Auctionator's price (else the vendor price)." or "their vendor price (Auctionator is not loaded)."), 0.7, 0.7, 0.7, true)
+    elseif id == "goldh" then
+        GameTooltip:AddLine("Gold (coins, quest rewards and the items' worth) per hour of the session. Shown after the first minute.", 1, 1, 1, true)
+    elseif id == "goldraw" then
+        GameTooltip:AddLine("Only the coins looted from NPCs: no quest rewards, no items.", 1, 1, 1, true)
+        if t.dur >= 60 then GameTooltip:AddDoubleLine("per hour", mod.Money(math.floor(t.goldC / t.dur * 3600)), 1, 1, 1, 1, 1, 1) end
     elseif id == "items" then
         GameTooltip:AddLine("Items looted, gathered, from chests and quest rewards.", 1, 1, 1, true)
     elseif id == "commons" then

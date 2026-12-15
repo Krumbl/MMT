@@ -872,7 +872,7 @@ end
 -- the sums the live window shows
 function mod.LiveSummary(p)
     local t = { dur = 0, combat = 0, kills = 0, elites = 0, quests = 0, xp = 0, xpQ = 0, xpC = 0, rep = 0, repQ = 0, repC = 0,
-        gold = 0, goldQ = 0, itemV = 0, items = 0, commons = 0, commonV = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
+        gold = 0, goldQ = 0, goldC = 0, itemV = 0, items = 0, commons = 0, commonV = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
     if not p then return t end
     local r = p.rec
     if p.live then
@@ -894,7 +894,7 @@ function mod.LiveSummary(p)
             if ev[S] == "Q" then t.repQ = t.repQ + a elseif ev[S] == "C" then t.repC = t.repC + a end
         elseif k == "m" then
             t.gold = t.gold + a
-            if ev[S] == "Q" then t.goldQ = t.goldQ + a end
+            if ev[S] == "Q" then t.goldQ = t.goldQ + a elseif ev[S] == "C" then t.goldC = t.goldC + a end
         elseif k == "q" then
             local id = ev[QID] or ev[N] or "?"
             questBy[id] = questBy[id] or {}

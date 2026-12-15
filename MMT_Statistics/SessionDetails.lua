@@ -312,7 +312,8 @@ local function CellsFor(ev)
         else
             t[4] = ("%d x %s"):format(a, ev[EV.L] or "?")
             local w, how = mod.LiveItemWorth(ev)
-            t[5] = w and (how == "vendor" and ("|cffaaaaaa%s|r"):format(mod.Money(w)) or mod.Money(w)) or "-"
+            -- (no worth, or one that can't be sold: "-"; the vendor price in grey)
+            t[5] = (w and w > 0) and (how == "vendor" and ("|cffaaaaaa%s|r"):format(mod.Money(w)) or mod.Money(w)) or "-"
         end
         t[6] = char
     else
@@ -354,8 +355,9 @@ function mod.RedrawSessionDetails()
                 worth = worth + (mod.LiveItemWorth(ev) or 0)
             end
         end
-        total = ("%d %s   |cffaaaaaaMoney|r %s   |cffaaaaaaItems|r %s   |cffaaaaaaWorth|r %s%s"):format(#rows, #rows == 1 and "entry" or "entries",
-            mod.Money(copper), Num(items), mod.Money(worth), mod.AuctionatorLoaded() and "" or "  |cff888888(greys only: Auctionator is not loaded)|r")
+        -- Total = Money + Worth: the live window's "Gold" for the same rows
+        total = ("%d %s   |cffaaaaaaMoney|r %s   |cffaaaaaaItems|r %s   |cffaaaaaaWorth|r %s   |cffaaaaaaTotal|r %s"):format(#rows, #rows == 1 and "entry" or "entries",
+            mod.Money(copper), Num(items), mod.Money(worth), mod.Money(copper + worth))
     else
         local xp, rep = 0, 0
         for _, ev in ipairs(rows) do

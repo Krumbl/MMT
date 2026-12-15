@@ -386,6 +386,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     (who got it; with master loot the character it was given to). XP/Reputation: Time |
     Type | Source | Source Name | Gained | Faction | Character. Hover an item for its
     tooltip, shift-click links it.
+    Export (Settings tab > Export, CSV): "Live Statistics: sessions" (one row per session,
+    a day that is over one per character, with its sums), "Session Details: items and gold"
+    and "Session Details: XP and reputation" (every event of the 30 days, the whole team's).
     Kept account-wide for 30 days: the sessions of a day stay separate until the day is
     over, then each character's sessions of that day become one day record; the single
     events stay with their times. A session past midnight counts for its start day.

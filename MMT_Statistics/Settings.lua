@@ -1340,6 +1340,7 @@ M.Page = function(_, page)
         if rows == 0 then
             estatus:SetText(M.db.exportKind == "GOLD_CHAR"
                 and "No rows: gold per character is only kept for this account (others send daily totals)."
+                or (M.db.exportKind or ""):find("^LIVE_") and "No rows: no sessions recorded yet."
                 or "No rows: nothing recorded for these accounts yet.")
         else
             estatus:SetText(("%d %s. Copy with Ctrl+A, Ctrl+C and paste into a spreadsheet or a .csv file."):format(
@@ -1347,7 +1348,7 @@ M.Page = function(_, page)
         end
     end)
     ER:Add(exportButton, UI.ROW + 2)
-    UI.Tooltip(exportButton, "Export", "Addons can't write files: the CSV text goes into the box below to copy. Names follow the privacy setting (Team page). Other accounts only send their gold (per character, and per day as account totals); kills, quests, levels and zones are this account's only.")
+    UI.Tooltip(exportButton, "Export", "Addons can't write files: the CSV text goes into the box below to copy. Names follow the privacy setting (Team page). Other accounts only send their gold (per character, and per day as account totals); kills, quests, levels and zones are this account's only. Live Statistics / Session Details: the whole team's sessions and events of the last 30 days (\"Accounts\" doesn't apply), as Session Details shows them.")
     local backupButton = UI.Button(s, COL_W, "Backup (for import)", function()
         local text = mod.BackupText()
         area.edit:SetText(text)

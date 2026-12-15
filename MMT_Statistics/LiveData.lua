@@ -67,6 +67,13 @@ local function Day(d)
     return b
 end
 mod.LiveDay = function(d) local b = Live().days[d] return type(b) == "table" and b or nil end
+-- the kept days, oldest first (Export.lua)
+function mod.LiveDays()
+    local list = {}
+    for d, b in pairs(Live().days) do if type(b) == "table" then list[#list + 1] = d end end
+    table.sort(list)
+    return list
+end
 
 local function Cutoff()
     local t = date("*t")

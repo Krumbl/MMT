@@ -15,6 +15,10 @@
 --         LEVELING   one row per character and level, the data behind the Leveling tab
 --                    (this account's raw records; other accounts what they sent)
 --         KILL_SUMMARY / KILL_DETAIL / JOURNAL  the Kills tab (KillTypes.lua)
+--         LIVE_SESSIONS  MMT Live Statistics: one row per session (a day that is over:
+--                    one row per character and day) with its sums (LiveData.lua)
+--         LIVE_ITEMS / LIVE_XP  Session Details: every item and coin / experience and
+--                    reputation event of the 30 days, the whole team's (all accounts)
 -- Names follow the privacy setting, like everything MMT shows.
 
 local _, mod = ...
@@ -34,6 +38,9 @@ mod.EXPORT_KINDS = {
     { value = "INSTANCES", text = "Instances (this account)" },
     { value = "LEVELING", text = "Leveling (per character and level)" },
     { value = "PROFESSIONS", text = "Professions (this account)" },
+    { value = "LIVE_SESSIONS", text = "Live Statistics: sessions (30 days)" },
+    { value = "LIVE_ITEMS", text = "Session Details: items and gold (30 days)" },
+    { value = "LIVE_XP", text = "Session Details: XP and reputation (30 days)" },
 }
 
 local function Field(v, sep)
@@ -294,6 +301,75 @@ function mod.ExportCSV(kind, scope, sep)
                 end
                 for _, b in ipairs(j.bosses) do
                     Row(mod.AccountLabel(own), inst.text, uniq, j.visits, last, j.npcs, j.bossKills, b.name, mod.NpcKindText(b.name), b.kills, b.deaths)
+                end
+            end
+        end
+    elseif kind == "LIVE_SESSIONS" or kind == "LIVE_ITEMS" or kind == "LIVE_XP" then
+        -- (the team's events: every client keeps them all, so "Accounts" doesn't apply)
+        local EV, SRC = mod.EV, mod.SOURCE_NAMES
+        local function Name(key) return key and mod.CharName(key) or "" end
+        local function Clock(sec)
+            sec = math.max(0, math.floor(sec or 0))
+            return ("%02d:%02d:%02d"):format(math.floor(sec / 3600), math.floor(sec / 60) % 60, sec % 60)
+        end
+        local cur = mod.LiveSession and mod.LiveSession()
+        -- a day's events by time (the team's arrive a little later than they happened)
+        local function Chrono(list)
+            local out = {}
+            for i, ev in ipairs(list or {}) do out[i] = ev end
+            table.sort(out, function(a, b) return (a[EV.T] or 0) < (b[EV.T] or 0) end)
+            return out
+        end
+        if kind == "LIVE_SESSIONS" then
+            Row("Day", "Character", "Start", "End", "Duration", "In combat", "Kills", "Elites", "With outsider",
+                "Characters counted", "Quests", "XP", "XP from quests", "Reputation", "Reputation from quests",
+                "Coins (gold)", "Coins from NPCs (gold)", "Items", "Items' worth (gold)", "Gold total")
+            for _, d in ipairs(mod.LiveDays()) do
+                local b = mod.LiveDay(d)
+                local list = {}
+                for _, r in ipairs(b.sess or {}) do list[#list + 1] = r end
+                table.sort(list, function(x, y) return (x.s or 0) < (y.s or 0) end)
+                for _, r in ipairs(list) do
+                    local p = (r == cur) and mod.LiveCurrentPeriod() or { day = d, rec = r, wins = r.win or { { s = r.s, e = r.e, mem = r.mem } } }
+                    local t = mod.LiveSummary(p)
+                    local names = {}
+                    for _, key in ipairs(mod.LivePeriodChars(p)) do names[#names + 1] = Name(key) end
+                    table.sort(names)
+                    Row(d, Name(r.c), r.agg and "(day)" or date("%H:%M:%S", r.s or 0), r == cur and "(running)" or (r.agg and "" or date("%H:%M:%S", r.e or r.s or 0)),
+                        Clock(t.dur), Clock(t.combat), t.kills, t.elites, r.out and "yes" or "", table.concat(names, " / "),
+                        t.quests, t.xp, t.xpQ, t.rep, t.repQ, Gold(t.gold, sep), Gold(t.goldC, sep), t.items, Gold(t.itemV, sep), Gold(t.gold + t.itemV, sep))
+                end
+            end
+        elseif kind == "LIVE_ITEMS" then
+            Row("Day", "Time", "Character", "Kind", "Source", "Source name", "Count", "Item", "Item ID", "Quality", "Equipment",
+                "Coins (gold)", "Worth (gold)", "Worth by")
+            for _, d in ipairs(mod.LiveDays()) do
+                for _, ev in ipairs(Chrono(mod.LiveDay(d).ev)) do
+                    local k = ev[EV.K]
+                    if k == "m" then
+                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Money", SRC[ev[EV.S]] or "Other", ev[EV.N] or "", "", "", "", "", "",
+                            Gold(ev[EV.A], sep), "", "")
+                    elseif k == "i" then
+                        local link = ev[EV.L] or ""
+                        local q, _, equip = mod.LiveItemOf(ev)
+                        local w, how, byLooter = mod.LiveItemWorth(ev)
+                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Item", SRC[ev[EV.S]] or "Other", ev[EV.N] or "", ev[EV.A] or 1,
+                            link:match("%[(.-)%]") or "", link:match("item:(%d+)") or "",
+                            q and (_G["ITEM_QUALITY" .. q .. "_DESC"] or q) or "", equip and "yes" or "", "",
+                            (w and w > 0) and Gold(w, sep) or "",
+                            (w and w > 0) and ((how == "auction" and "Auctionator" or "vendor price") .. (byLooter and " (looter)" or "")) or "")
+                    end
+                end
+            end
+        else
+            Row("Day", "Time", "Character", "Type", "Source", "Source name", "Amount", "Faction", "Quest ID")
+            for _, d in ipairs(mod.LiveDays()) do
+                for _, ev in ipairs(Chrono(mod.LiveDay(d).ev)) do
+                    local k = ev[EV.K]
+                    if k == "x" or k == "r" then
+                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), k == "x" and "Experience" or "Reputation",
+                            SRC[ev[EV.S]] or "Other", ev[EV.N] or "", ev[EV.A] or 0, k == "r" and (ev[EV.L] or "") or "", ev[EV.QID] or "")
+                    end
                 end
             end
         end

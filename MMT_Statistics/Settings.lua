@@ -262,6 +262,21 @@ local function AccountRows(field, fmt)
     return rows
 end
 
+-- the guild banks of the team's accounts, one row each (Gold tab, "Include guild bank")
+local function GuildBankRows(fmt)
+    local rows = {}
+    for _, g in ipairs(mod.GuildBanks("TEAM")) do
+        rows[#rows + 1] = { "Guild bank: " .. g.name, "", "", fmt(g.m),
+            tip = function(t)
+                t:SetText("Guild bank: " .. g.name)
+                local age = g.at and SecondsToTime(math.max(60, time() - g.at), true) or "?"
+                t:AddLine(("Seen %s ago%s."):format(age, g.by and (" by " .. MMT.ShownName(g.by)) or ""), 1, 1, 1, true)
+                t:AddLine("The game only tells the guild bank's gold while it is open: it is read then, and sent to the team with the gold of the characters.", 0.6, 0.6, 0.6, true)
+            end }
+    end
+    return rows
+end
+
 ---------------------------------------------------------------------------
 -- Page
 ---------------------------------------------------------------------------
@@ -340,6 +355,10 @@ M.Page = function(_, page)
     local g = subPanels.overview
     local gc = UI.Column(g, 0, 0, PAGE_W)
     gc:Header("Gold per account")
+    local guildCheck = UI.Check(g, 160, "Include guild bank",
+        function() return M.db.guildBank end, function(v) M.db.guildBank = v; mod.Redraw() end,
+        "Shows the gold in your guild banks below the accounts, and adds it to the chart. The game only tells it while a guild bank is open: it is read then (by every team member with Statistics) and shared with the team.")
+    guildCheck:SetPoint("TOPRIGHT", g, "TOPLEFT", PAGE_W, -2)
     local goldTable = Table(g, { "Account", "Team Characters", "Other Characters", "Combined" })
     gc:Add(goldTable, ROW_H * (ROWS + 1) + 8)
     gc:Header("Gold, earned and spent (up to 60 days)")
@@ -1358,7 +1377,20 @@ M.Page = function(_, page)
         if not page:IsVisible() then return end
         if current == "gold" then
             if goldSub == "overview" then
-                goldTable:Show_(AccountRows("g", mod.Money))
+                local goldRows = AccountRows("g", mod.Money)
+                if M.db.guildBank then
+                    local banks = GuildBankRows(mod.Money)
+                    for _, r in ipairs(banks) do goldRows[#goldRows + 1] = r end
+                    if #banks == 0 then
+                        goldRows[#goldRows + 1] = { "Guild bank", "not seen yet", "", "", grey = true,
+                            tip = function(t)
+                                t:SetText("Guild bank")
+                                t:AddLine("Open a guild bank once: the game only tells its gold while it is open.", 1, 1, 1, true)
+                            end }
+                    end
+                end
+                goldTable:Show_(goldRows)
+                guildCheck.Refresh()
                 scope.Refresh()
                 local f = mod.FlowSummary(M.db.chartScope)
                 local series = mod.GoldSeries(M.db.chartScope)

@@ -34,6 +34,7 @@ local M = MMT.NewModule({
         trackKills  = true,
         trackQuests = true,     -- accepted / completed / abandoned (Quests.lua)
         share       = true,     -- send and receive account summaries
+        guildBank   = false,    -- Gold tab: the guild banks' gold too (read when a guild bank is opened)
         money       = "SHORT",  -- SHORT 5g 32s 1c | GOLD 5g | COINS icons
         chartScope  = "TEAM",   -- TEAM | ACCOUNT | ALL | acc:<id>
         killScope   = "CHAR",   -- Kills tab: CHAR | ACCOUNT | char:<key>
@@ -158,6 +159,49 @@ function mod.RecordGold()
     Prune(c.days, mod.Days()[1])
 end
 
+-- Guild bank gold: the game only knows it while the guild bank is open, so it is
+-- read then (and on every change there). Per guild, account-wide:
+--   store.guilds[guild] = { m = copper, at = time(), by = character, days = { [date] = copper } }
+function mod.RecordGuildBank(opened)
+    if not (M.enabled and M.db.trackGold) then return end
+    local guild = IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
+    if type(guild) ~= "string" or MMT.IsSecret(guild) or guild == "" then return end
+    local m = GetGuildBankMoney and GetGuildBankMoney()
+    if type(m) ~= "number" or MMT.IsSecret(m) then return end
+    if opened and m == 0 then return end   -- just opened: not loaded yet (GUILDBANK_UPDATE_MONEY follows)
+    local s = Store()
+    s.guilds = s.guilds or {}
+    local g = s.guilds[guild] or {}
+    s.guilds[guild] = g
+    g.days = g.days or {}
+    g.m, g.at, g.by = m, time(), MMT.PlayerFull()
+    g.days[mod.Today()] = m
+    Prune(g.days, mod.Days()[1])
+    mod.SendSoon()
+    if mod.Redraw then mod.Redraw() end
+end
+
+-- the guild banks known to the accounts of a scope, the newest record of each guild:
+-- { { name, m, at, by, days }, ... } by name
+function mod.GuildBanks(scope)
+    local byName = {}
+    for _, id in ipairs(mod.ScopeAccounts(scope)) do
+        local a = mod.Account(id)
+        for name, g in pairs(type(a and a.guilds) == "table" and a.guilds or {}) do
+            if type(g) == "table" and type(g.m) == "number" then
+                local had = byName[name]
+                if not had or (g.at or 0) > (had.at or 0) then
+                    byName[name] = { name = name, m = g.m, at = g.at, by = g.by, days = type(g.days) == "table" and g.days or {} }
+                end
+            end
+        end
+    end
+    local out = {}
+    for _, g in pairs(byName) do out[#out + 1] = g end
+    table.sort(out, function(x, y) return x.name < y.name end)
+    return out
+end
+
 -- value of a series on each of the chart's days: the last record on or before
 -- that day (nil before the first record)
 local function Carry(days, list)
@@ -223,6 +267,7 @@ function mod.OwnAccount()
         chars = chars, days = mod.OwnDayTotals(),
         kills = OwnSums("kills"), deaths = OwnSums("deaths"),
         flow = mod.OwnFlowRecord and mod.OwnFlowRecord() or nil,
+        guilds = Store().guilds,
     }
 end
 
@@ -292,6 +337,14 @@ function mod.GoldSeries(scope)
         local series = Carry(a and a.days, list)
         for i = 1, #list do
             if series[i] then total[i] = (total[i] or 0) + series[i]; any[i] = true end
+        end
+    end
+    if M.db.guildBank then
+        for _, g in ipairs(mod.GuildBanks(scope)) do
+            local series = Carry(g.days, list)
+            for i = 1, #list do
+                if series[i] then total[i] = (total[i] or 0) + series[i]; any[i] = true end
+            end
         end
     end
     local out = {}
@@ -366,7 +419,7 @@ function mod.SendSummary()
     -- gold only: kills, quests, levels and zones stay on this account
     local chars = {}
     for key, c in pairs(a.chars) do chars[key] = { c = c.c, g = c.g, s = c.s } end
-    local summary = { id = a.id, chars = chars, days = a.days, flow = a.flow }
+    local summary = { id = a.id, chars = chars, days = a.days, flow = a.flow, gb = a.guilds }
     MMT.SendLong("STA:" .. MMT.Pack(MMT.Serialize(summary)))
 end
 
@@ -484,6 +537,7 @@ M:Listen("TEAM_MESSAGE", function(key, sender, text)
         kills = type(t.kills) == "table" and t.kills or {},
         deaths = type(t.deaths) == "table" and t.deaths or {},
         flow = type(t.flow) == "table" and t.flow or nil,
+        guilds = type(t.gb) == "table" and t.gb or nil,
     }
     if mod.Redraw then mod.Redraw() end
 end)
@@ -495,6 +549,14 @@ M:On("PLAYER_MONEY", function() mod.RecordGold() mod.SendSoon() redrawSoon() end
 -- Not at logout: the client already reports 0 then (every change before is
 -- recorded by PLAYER_MONEY anyway).
 M:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, mod.RecordGold) end)
+-- guild bank gold: when it is known (opened, deposits, withdrawals)
+M:On("GUILDBANK_UPDATE_MONEY", function() mod.RecordGuildBank() end)
+local function GuildBankOpened() C_Timer.After(2, function() mod.RecordGuildBank(true) end) end
+M:On("GUILDBANKFRAME_OPENED", GuildBankOpened)
+M:On("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind)   -- newer clients open it this way
+    local E = Enum and Enum.PlayerInteractionType
+    if E and E.GuildBanker and kind == E.GuildBanker then GuildBankOpened() end
+end)
 
 M.OnEnable = function()
     Store()

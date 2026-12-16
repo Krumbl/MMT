@@ -342,22 +342,28 @@ function mod.ExportCSV(kind, scope, sep)
             end
         elseif kind == "LIVE_ITEMS" then
             Row("Day", "Time", "Character", "Kind", "Source", "Source name", "Count", "Item", "Item ID", "Quality", "Equipment",
-                "Coins (gold)", "Worth (gold)", "Worth by")
+                "Coins (gold)", "Worth (gold)", "Worth by", "Counted")
             for _, d in ipairs(mod.LiveDays()) do
                 for _, ev in ipairs(Chrono(mod.LiveDay(d).ev)) do
                     local k = ev[EV.K]
                     if k == "m" then
-                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Money", SRC[ev[EV.S]] or "Other", ev[EV.N] or "", "", "", "", "", "",
-                            Gold(ev[EV.A], sep), "", "")
+                        local src = ev[EV.S]
+                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Money", SRC[src] or "Other",
+                            ((src == "T" or src == "M") and mod.LiveWho(ev[EV.N])) or ev[EV.N] or "", ev[EV.CNT] or "", "", "", "", "",
+                            Gold(ev[EV.A], sep), "", "",
+                            not ev[EV.NC] and "yes" or (type(ev[EV.CA]) == "number" and ("difference " .. Gold(ev[EV.CA], sep)) or "no"))
                     elseif k == "i" then
                         local link = ev[EV.L] or ""
                         local q, _, equip = mod.LiveItemOf(ev)
                         local w, how, byLooter = mod.LiveItemWorth(ev)
-                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Item", SRC[ev[EV.S]] or "Other", ev[EV.N] or "", ev[EV.A] or 1,
+                        local src = ev[EV.S]
+                        Row(d, date("%H:%M:%S", ev[EV.T]), Name(ev[EV.C]), "Item", SRC[src] or "Other",
+                            ((src == "T" or src == "M") and mod.LiveWho(ev[EV.N])) or ev[EV.N] or "", ev[EV.A] or 1,
                             link:match("%[(.-)%]") or "", link:match("item:(%d+)") or "",
                             q and (_G["ITEM_QUALITY" .. q .. "_DESC"] or q) or "", equip and "yes" or "", "",
                             (w and w > 0) and Gold(w, sep) or "",
-                            (w and w > 0) and ((how == "auction" and "Auctionator" or "vendor price") .. (byLooter and " (looter)" or "")) or "")
+                            (w and w > 0) and ((how == "auction" and "Auctionator" or "vendor price") .. (byLooter and " (looter)" or "")) or "",
+                            ev[EV.NC] and "no" or "yes")
                     end
                 end
             end

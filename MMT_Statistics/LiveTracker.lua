@@ -317,9 +317,12 @@ local function RowTip(id)
         end
         GameTooltip:AddLine("Click: show " .. (ShowRep() and "experience" or "reputation") .. ".", 0.7, 0.7, 0.7)
     elseif id == "gold" then
-        GameTooltip:AddDoubleLine("coins looted", mod.Money(t.gold - t.goldQ), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("coins looted", mod.Money(t.gold - t.goldQ - t.goldAH - t.goldTM), 1, 1, 1, 1, 1, 1)
+        if t.goldTM ~= 0 then GameTooltip:AddDoubleLine("trades and mail (not from the team)", mod.Money(t.goldTM), 1, 1, 1, 1, 1, 1) end
+        if t.goldAH ~= 0 then GameTooltip:AddDoubleLine("auction sales above loot worth", (t.goldAH < 0 and "-" or "") .. mod.Money(math.abs(t.goldAH)), 1, 1, 1, 1, 1, 1) end
         GameTooltip:AddDoubleLine("quest rewards", mod.Money(t.goldQ), 1, 1, 1, 1, 1, 1)
         GameTooltip:AddDoubleLine("items' worth", mod.Money(t.itemV), 1, 1, 1, 1, 1, 1)
+        if t.goldNC > 0 then GameTooltip:AddDoubleLine("|cff888888not counted (vendor, team, auction)|r", "|cff888888" .. mod.Money(t.goldNC) .. "|r") end
         if t.dur >= 60 then GameTooltip:AddDoubleLine("per hour", mod.Money(math.floor((t.gold + t.itemV) / t.dur * 3600)), 1, 1, 1, 1, 1, 1) end
         GameTooltip:AddLine("Coins and quest rewards plus the worth of the items: greys their vendor price, other items "
             .. (mod.AuctionatorLoaded() and "Auctionator's price (else the vendor price)." or "their vendor price (Auctionator is not loaded)."), 0.7, 0.7, 0.7, true)

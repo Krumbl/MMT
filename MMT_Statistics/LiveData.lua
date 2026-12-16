@@ -23,10 +23,19 @@
 --             [9] quality, [10] 1 = equippable, [11] quest ID,
 --             [12] worth per item, [13] where it came from: "A" / "V" the looter's
 --             Auctionator / vendor price, "a" / "v" the recipient's (when the looter's
---             didn't arrive) }
+--             didn't arrive), [14] the counted part of a not counted money event (an
+--             auction sale: price minus the item's worth when looted), [15] 1 = not
+--             counted (shown only), [16] items sold (vendor visit) }
 --   kind:   "m" money (copper), "i" item (count), "x" experience, "r" reputation,
 --           "q" quest turned in (amount 1)
---   source: "C" corpse, "Q" quest, "G" gathered (nodes, chests, skinning, fishing), "O" other
+--   source: "C" corpse, "Q" quest, "G" gathered (nodes, chests, skinning, fishing), "V" vendor,
+--           "T" trade, "M" mail, "A" auction house, "O" other
+--   Not counted ([15]): a vendor visit (one row: the coins for everything sold - the
+--   items were counted with their worth when looted), trades and mails from team
+--   members (counted where they came from), auction purchases, returns and outbid
+--   money. An auction sale counts only price minus the item's loot worth ([14]), when
+--   MMT finds the item's loot; else it is shown only. Trades and mails from anyone
+--   else count.
 --
 -- Each client records its own character's events and sends them to the team
 -- (out of combat, every 15 seconds at most, lowest priority); every client keeps
@@ -44,9 +53,9 @@ local Safe, IsSecret = MMT.Safe, MMT.IsSecret
 local function Plain(v) if v == nil or IsSecret(v) then return nil end return v end
 
 mod.LIVE_DAYS = 30
-local T, K, S, N, AMT, C, L, V, Q, E, QID, W, WH = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
-mod.EV = { T = T, K = K, S = S, N = N, A = AMT, C = C, L = L, V = V, Q = Q, E = E, QID = QID, W = W, WH = WH }
-mod.SOURCE_NAMES = { C = "Corpse", Q = "Quest", G = "Gathered", O = "Other" }
+local T, K, S, N, AMT, C, L, V, Q, E, QID, W, WH, CA, NC, CNT = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+mod.EV = { T = T, K = K, S = S, N = N, A = AMT, C = C, L = L, V = V, Q = Q, E = E, QID = QID, W = W, WH = WH, CA = CA, NC = NC, CNT = CNT }
+mod.SOURCE_NAMES = { C = "Corpse", Q = "Quest", G = "Gathered", V = "Vendor", T = "Trade", M = "Mail", A = "Auction", O = "Other" }
 
 ---------------------------------------------------------------------------
 -- Store
@@ -724,6 +733,212 @@ M:On("CHAT_MSG_SYSTEM", function(text)
 end)
 
 ---------------------------------------------------------------------------
+-- Vendor visits, trades and mail
+---------------------------------------------------------------------------
+-- a team member's key, else the plain name
+local function WhoKey(name)
+    if type(name) ~= "string" or name == "" then return nil, false end
+    local key = MMT.Resolve and MMT.Resolve(name)
+    if key then return key, true end
+    return name, false
+end
+mod.LiveWho = function(n)   -- shown name of a trade / mail partner (a team key: its privacy name)
+    if type(n) ~= "string" then return nil end
+    local key = MMT.Resolve and MMT.Resolve(n)
+    if key and MMT.ShownName then return MMT.ShownName(key) end
+    return n
+end
+
+-- bag contents: [item ID] = count
+local function BagCounts()
+    local out = {}
+    local GetSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    local GetInfo = C_Container and C_Container.GetContainerItemInfo
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, (Safe(GetSlots, bag) or 0) do
+            local info = GetInfo and Safe(GetInfo, bag, slot)
+            if type(info) == "table" and info.itemID then
+                out[info.itemID] = (out[info.itemID] or 0) + (info.stackCount or 1)
+            end
+        end
+    end
+    return out
+end
+
+-- one row per vendor visit: the coins for everything sold, how many items (not counted)
+local visit
+M:On("MERCHANT_SHOW", function()
+    if not cur then return end
+    visit = { name = Plain(Safe(UnitName, "npc")), bags = BagCounts(), copper = 0 }
+end)
+function mod.SessionVendorMoney(copper)   -- Money.lua: "Vendor sales"
+    if visit and copper and copper > 0 then visit.copper = visit.copper + copper end
+end
+M:On("MERCHANT_CLOSED", function()
+    local v = visit
+    visit = nil
+    if not v or v.copper <= 0 then return end
+    local now, sold = BagCounts(), 0
+    for id, n in pairs(v.bags) do sold = sold + math.max(0, n - (now[id] or 0)) end
+    Record("m", "V", v.name, v.copper, { [NC] = 1, [CNT] = sold })
+end)
+
+-- trades: what the partner put in, once the trade is complete (a team member's: not counted)
+local trade
+local function TradeSnapshot()
+    if not trade then return end
+    local items = {}
+    for i = 1, (MAX_TRADABLE_ITEMS or 6) do
+        local link = Plain(Safe(GetTradeTargetItemLink, i))
+        if type(link) == "string" then
+            local _, _, n = Safe(GetTradeTargetItemInfo, i)
+            items[#items + 1] = { link = link, n = tonumber(n) or 1 }
+        end
+    end
+    trade.items = items
+    trade.money = tonumber(Plain(Safe(GetTargetTradeMoney))) or 0
+end
+M:On("TRADE_SHOW", function()
+    if not cur then return end
+    local _, _, key = MMT.SplitUnit("npc")
+    local who, team = WhoKey(key or Plain(Safe(UnitName, "npc")))
+    trade = { who = who, team = team, items = {}, money = 0 }
+end)
+M:On("TRADE_TARGET_ITEM_CHANGED", TradeSnapshot)
+M:On("TRADE_MONEY_CHANGED", TradeSnapshot)
+M:On("TRADE_ACCEPT_UPDATE", TradeSnapshot)
+M:On("TRADE_CLOSED", function()
+    local t = trade
+    C_Timer.After(2, function() if trade == t then trade = nil end end)
+end)
+M:On("UI_INFO_MESSAGE", function(_, msg)
+    if not trade or Plain(msg) ~= ERR_TRADE_COMPLETE then return end
+    local t = trade
+    trade = nil
+    local nc = t.team and 1 or nil
+    for _, it in ipairs(t.items) do
+        local ev = Record("i", "T", t.who, it.n, { [L] = it.link, [NC] = nc })
+        if ev then FillItem(ev, it.link) end
+    end
+    if t.money > 0 then Record("m", "T", t.who, t.money, { [NC] = nc }) end
+end)
+
+-- mail: what is taken out of the mailbox
+local AH_SUBJECTS
+local function AHSubject(subject)
+    if not AH_SUBJECTS then
+        AH_SUBJECTS = {}
+        for key, kind in pairs({ AUCTION_SOLD_MAIL_SUBJECT = "sold", AUCTION_WON_MAIL_SUBJECT = "bought",
+            AUCTION_EXPIRED_MAIL_SUBJECT = "returned", AUCTION_REMOVED_MAIL_SUBJECT = "returned", AUCTION_OUTBID_MAIL_SUBJECT = "outbid" }) do
+            local fmt = _G[key]
+            if type(fmt) == "string" then
+                AH_SUBJECTS[#AH_SUBJECTS + 1] = { "^" .. fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%%d?%$?s", "(.+)"), kind }
+            end
+        end
+    end
+    if type(subject) ~= "string" then return nil end
+    for _, p in ipairs(AH_SUBJECTS) do
+        local item = subject:match(p[1])
+        if item then return p[2], item end
+    end
+end
+
+-- an item's worth per item when it was looted (the newest loot of it): for auction sales
+local function LootWorthPerItem(itemName)
+    local days = mod.LiveDays()
+    local me = Me()
+    for i = #days, 1, -1 do
+        local list = Live().days[days[i]].ev or {}
+        for j = #list, 1, -1 do
+            local ev = list[j]
+            if ev[K] == "i" and not ev[NC] and ev[C] == me and type(ev[L]) == "string" and ev[L]:match("%[(.-)%]") == itemName then
+                local w = mod.LiveItemWorth(ev)
+                if w then return w / math.max(1, ev[AMT] or 1) end
+            end
+        end
+    end
+end
+
+-- a mail's sender, subject, money, attachments (GetInboxHeaderInfo has more returns than Safe passes on)
+local function Header(index)
+    local ok, _, _, sender, subject, money, _, _, hasItem = pcall(GetInboxHeaderInfo, index)
+    if not ok then return nil end
+    return Plain(sender), Plain(subject), tonumber(Plain(money)) or 0, tonumber(Plain(hasItem)) or 0
+end
+
+-- what a mail is: kind ("sold", "bought", "returned", "outbid" or nil), its item name, the
+-- sender (team key or name), team (true: a team member's)
+local function MailKind(index)
+    local sender, subject = Header(index)
+    local invoice, itemName = Safe(GetInboxInvoiceInfo, index)
+    local kind, item = AHSubject(subject)
+    invoice = Plain(invoice)
+    if invoice == "seller" then kind = "sold" elseif invoice == "buyer" then kind = "bought" end
+    item = Plain(itemName) or item
+    if kind then return kind, item end
+    local who, team = WhoKey(sender)
+    return nil, nil, who or "?", team
+end
+
+local taken = {}   -- [mail index .. attachment] = GetTime(): (a click twice in a row)
+local function Once(key)
+    local now = GetTime()
+    if taken[key] and now - taken[key] < 2 then return false end
+    taken[key] = now
+    return true
+end
+
+local function MailMoney(index)
+    if not cur then return end
+    local _, _, money = Header(index)
+    money = money or 0
+    if money <= 0 or not Once(index .. ":m") then return end
+    local kind, item, who, team = MailKind(index)
+    if kind == "sold" then
+        -- counted: the price minus the item's worth when looted (when found)
+        local count = tonumber(type(item) == "string" and item:match("%((%d+)%)%s*$")) or 1
+        local plain = type(item) == "string" and item:gsub("%s*%(%d+%)%s*$", "") or item
+        local per = plain and LootWorthPerItem(plain)
+        Record("m", "A", "Sold: " .. tostring(item or "?"), money, { [NC] = 1, [CA] = per and (money - math.floor(per * count)) or nil })
+    elseif kind then
+        Record("m", "A", (kind == "outbid" and "Outbid: " or "Auction: ") .. tostring(item or "?"), money, { [NC] = 1 })
+    else
+        Record("m", "M", who, money, { [NC] = team and 1 or nil })
+    end
+end
+
+local function MailItem(index, attach)
+    if not cur or not Once(index .. ":" .. attach) then return end
+    local link = Plain(Safe(GetInboxItemLink, index, attach))
+    if type(link) ~= "string" then return end
+    local _, _, _, count = Safe(GetInboxItem, index, attach)
+    count = tonumber(Plain(count)) or 1
+    local kind, item, who, team = MailKind(index)
+    local ev
+    if kind then
+        ev = Record("i", "A", kind == "bought" and "Bought" or "Returned", count, { [L] = link, [NC] = 1 })
+    else
+        ev = Record("i", "M", who, count, { [L] = link, [NC] = team and 1 or nil })
+    end
+    if ev then FillItem(ev, link) end
+end
+
+-- (the hooks run as the client asks the server; the mail's data is still there)
+if type(TakeInboxMoney) == "function" then hooksecurefunc("TakeInboxMoney", function(i) pcall(MailMoney, i) end) end
+if type(TakeInboxItem) == "function" then hooksecurefunc("TakeInboxItem", function(i, a) pcall(MailItem, i, a or 1) end) end
+if type(AutoLootMailItem) == "function" then
+    hooksecurefunc("AutoLootMailItem", function(i)
+        local _, _, _, hasItem = Header(i)
+        local n = hasItem or 0
+        for a = 1, (ATTACHMENTS_MAX_RECEIVE or 12) do
+            if n <= 0 then break end
+            if Plain(Safe(GetInboxItemLink, i, a)) then pcall(MailItem, i, a) n = n - 1 end
+        end
+        pcall(MailMoney, i)
+    end)
+end
+
+---------------------------------------------------------------------------
 -- Team
 ---------------------------------------------------------------------------
 local sending = false
@@ -925,7 +1140,7 @@ end
 -- the sums the live window shows
 function mod.LiveSummary(p)
     local t = { dur = 0, combat = 0, kills = 0, elites = 0, quests = 0, xp = 0, xpQ = 0, xpC = 0, rep = 0, repQ = 0, repC = 0,
-        gold = 0, goldQ = 0, goldC = 0, itemV = 0, items = 0, commons = 0, commonV = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
+        gold = 0, goldQ = 0, goldC = 0, goldAH = 0, goldTM = 0, goldNC = 0, itemsNC = 0, itemV = 0, items = 0, commons = 0, commonV = 0, greys = 0, greyV = 0, rares = 0, rareV = 0, epics = 0, epicV = 0, chars = 0 }
     if not p then return t end
     local r = p.rec
     if p.live then
@@ -945,9 +1160,16 @@ function mod.LiveSummary(p)
         elseif k == "r" then
             t.rep = t.rep + a
             if ev[S] == "Q" then t.repQ = t.repQ + a elseif ev[S] == "C" then t.repC = t.repC + a end
+        elseif k == "m" and ev[NC] then
+            -- shown only (vendor visits, the team's trades and mails, ...): an auction sale's difference counts
+            t.goldNC = t.goldNC + a
+            if type(ev[CA]) == "number" then t.gold = t.gold + ev[CA] t.goldAH = t.goldAH + ev[CA] end
         elseif k == "m" then
             t.gold = t.gold + a
-            if ev[S] == "Q" then t.goldQ = t.goldQ + a elseif ev[S] == "C" then t.goldC = t.goldC + a end
+            if ev[S] == "Q" then t.goldQ = t.goldQ + a elseif ev[S] == "C" then t.goldC = t.goldC + a
+            elseif ev[S] == "T" or ev[S] == "M" then t.goldTM = t.goldTM + a end
+        elseif k == "i" and ev[NC] then
+            t.itemsNC = t.itemsNC + a
         elseif k == "q" then
             local id = ev[QID] or ev[N] or "?"
             questBy[id] = questBy[id] or {}

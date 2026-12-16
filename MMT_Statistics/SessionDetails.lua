@@ -86,7 +86,11 @@ end
 
 local function SourceChoices()
     local l = { { value = "ALL", text = "All" }, { value = "C", text = "Corpse" }, { value = "Q", text = "Quest" } }
-    if state.tab == "ITEMS" then l[#l + 1] = { value = "G", text = "Gathered" } end
+    if state.tab == "ITEMS" then
+        for _, v in ipairs({ { "G", "Gathered" }, { "V", "Vendor" }, { "T", "Trade" }, { "M", "Mail" }, { "A", "Auction" } }) do
+            l[#l + 1] = { value = v[1], text = v[2] }
+        end
+    end
     l[#l + 1] = { value = "O", text = "Other" }
     return l
 end
@@ -281,6 +285,13 @@ local function Build()
                 GameTooltip:SetText(date("%Y-%m-%d %H:%M:%S", ev[EV.T]))
                 GameTooltip:AddLine(MMT.ShownName(ev[EV.C] or "?"), 1, 1, 1)
             end
+            if ev[EV.NC] then
+                local why = ({ V = "Vendor sales: the items were counted with their worth when looted.",
+                    T = "From a team member: counted where it came from.", M = "From a team member: counted where it came from.",
+                    A = type(ev[EV.CA]) == "number" and "Auction sale: only the price minus the item's worth when looted counts."
+                        or "Auction house: not income (bought, returned, outbid - or a sale whose loot MMT doesn't know)." })[ev[EV.S]]
+                GameTooltip:AddLine("Not counted. " .. (why or ""), 0.7, 0.7, 0.7, true)
+            end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -323,16 +334,24 @@ local function CellsFor(ev)
     local srcName = ev[EV.N] or "|cff888888unknown|r"
     local char = ev[EV.C] and MMT.ShownName(ev[EV.C]) or "?"
     if state.tab == "ITEMS" then
-        t[2] = mod.SOURCE_NAMES[ev[EV.S]] or "Other"
-        t[3] = srcName
+        local src = ev[EV.S]
+        t[2] = mod.SOURCE_NAMES[src] or "Other"
+        -- a trade / mail partner of the team: its privacy name
+        t[3] = (src == "T" or src == "M") and ev[EV.N] and mod.LiveWho(ev[EV.N]) or srcName
+        local nc = ev[EV.NC]
         if k == "m" then
-            t[4] = mod.Money(a)
-            t[5] = ""
+            t[4] = mod.Money(a) .. (ev[EV.CNT] and (" for %d %s"):format(ev[EV.CNT], ev[EV.CNT] == 1 and "item" or "items") or "")
+            -- not counted: grey; an auction sale's counted difference in the Worth column
+            t[5] = type(ev[EV.CA]) == "number" and ((ev[EV.CA] >= 0 and "+" or "-") .. mod.Money(math.abs(ev[EV.CA]))) or ""
         else
             t[4] = ("%d x %s"):format(a, ev[EV.L] or "?")
             local w, how = mod.LiveItemWorth(ev)
             -- (no worth, or one that can't be sold: "-"; the vendor price in grey)
             t[5] = (w and w > 0) and (how == "vendor" and ("|cffaaaaaa%s|r"):format(mod.Money(w)) or mod.Money(w)) or "-"
+            if nc and w and w > 0 then t[5] = ("|cff777777(%s)|r"):format(mod.Money(w)) end
+        end
+        if nc then
+            for i = 2, 4 do t[i] = "|cff888888" .. tostring(t[i]):gsub("|r", "|r|cff888888") .. "|r" end
         end
         t[6] = char
     else
@@ -367,9 +386,16 @@ function mod.RedrawSessionDetails()
     -- totals of what is shown
     local total
     if state.tab == "ITEMS" then
-        local copper, items, worth = 0, 0, 0
+        -- counted only (as the live window); not counted rows are added up apart
+        local copper, items, worth, ncMoney, ncItems = 0, 0, 0, 0, 0
         for _, ev in ipairs(rows) do
-            if ev[EV.K] == "m" then copper = copper + (ev[EV.A] or 0)
+            if ev[EV.K] == "m" then
+                if ev[EV.NC] then
+                    ncMoney = ncMoney + (ev[EV.A] or 0)
+                    if type(ev[EV.CA]) == "number" then copper = copper + ev[EV.CA] end
+                else copper = copper + (ev[EV.A] or 0) end
+            elseif ev[EV.NC] then
+                ncItems = ncItems + (ev[EV.A] or 0)
             else
                 items = items + (ev[EV.A] or 0)
                 worth = worth + (mod.LiveItemWorth(ev) or 0)
@@ -378,6 +404,9 @@ function mod.RedrawSessionDetails()
         -- Total = Money + Worth: the live window's "Gold" for the same rows
         total = ("%d %s   |cffaaaaaaMoney|r %s   |cffaaaaaaItems|r %s   |cffaaaaaaWorth|r %s   |cffaaaaaaTotal|r %s"):format(#rows, #rows == 1 and "entry" or "entries",
             mod.Money(copper), Num(items), mod.Money(worth), mod.Money(copper + worth))
+        if ncMoney > 0 or ncItems > 0 then
+            total = total .. ("   |cff888888not counted: %s, %s %s|r"):format(mod.Money(ncMoney), Num(ncItems), ncItems == 1 and "item" or "items")
+        end
     else
         local xp, rep = 0, 0
         for _, ev in ipairs(rows) do

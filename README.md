@@ -390,6 +390,13 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     (who got it; with master loot the character it was given to). XP/Reputation: Time |
     Type | Source | Source Name | Gained | Faction | Character. Hover an item for its
     tooltip, shift-click links it.
+    More sources: Vendor (one row per vendor visit: the coins for everything sold and how
+    many items), Trade (what the partner put in), Mail (what you take out) and Auction
+    (sales, purchases, returned items, outbid money). Not counted, shown in grey: vendor
+    visits (the items counted with their worth when looted), trades and mails from team
+    members (counted where they came from), auction purchases, returns and outbid money.
+    An auction sale counts only its price minus the item's worth when looted (when MMT
+    finds that loot; else shown only). Trades and mails from anyone else count.
     Export (Settings tab > Export, CSV): "Live Statistics: sessions" (one row per session,
     a day that is over one per character, with its sums), "Session Details: items and gold"
     and "Session Details: XP and reputation" (every event of the 30 days, the whole team's).

@@ -89,6 +89,7 @@ M:On("PLAYER_MONEY", function()
         local cat = Category(delta)
         mod.RecordFlow(delta, cat)
         if cat == "Looted" and delta > 0 and mod.SessionLootMoney then mod.SessionLootMoney(delta) end   -- live statistics (LiveData.lua)
+        if cat == "Vendor sales" and delta > 0 and mod.SessionVendorMoney then mod.SessionVendorMoney(delta) end
     end
     last = now
     redrawSoon()

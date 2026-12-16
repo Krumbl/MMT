@@ -75,20 +75,30 @@ local function Postage(mail)
 end
 
 -- the team member to mail an item to (nil: keep it), and the role that wants it
-local function Recipient(link)
+-- "Don't mail items of roles you both have": a member whose role (for this item) you
+-- have too is passed over; the next member in team order whose role you don't have gets it
+local function MyRoles()
+    local mine = {}
+    local me = ns.PlayerFull()
+    for _, r in ipairs(me and ns.MemberRoleList(me) or {}) do mine[r] = true end
+    return mine
+end
+local function Recipient(link, mine)
     local keys, roles = ns.MembersForItem(link)
     for _, key in ipairs(keys) do
         if ns.IsSelf(key) then return nil end   -- your own role wants it: keep
-        return key, roles and roles[key]
+        local role = roles and roles[key]
+        if not (mine and role and mine[role]) then return key, role end
     end
 end
 
 local function PlanMail()
     local cfg = ns.db.mail
     local byKey, order = {}, {}
+    local mine = cfg.skipBoth ~= false and MyRoles() or nil
     for _, it in ipairs(BagItems()) do
         local key, role
-        if not it.info.isBound and not ns.ExcludedItem(it.link, "mail") then key, role = Recipient(it.link) end
+        if not it.info.isBound and not ns.ExcludedItem(it.link, "mail") then key, role = Recipient(it.link, mine) end
         if key then
             it.role = role
             if not byKey[key] then byKey[key] = {}; order[#order + 1] = key end

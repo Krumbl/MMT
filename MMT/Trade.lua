@@ -520,9 +520,15 @@ local function Fill(force)
     local roleNames = {}
     if ns.db.trade.enabled or force then
         local rules = {}
+        local skipBoth = ns.db.trade.skipBoth ~= false
         for _, r in ipairs(ns.MemberRoleList(partner)) do
-            roleNames[#roleNames + 1] = r
-            for _, rule in ipairs(ns.db.roles[r].rules) do rules[#rules + 1] = rule end
+            -- a role you both have: its items stay where they are (option)
+            if skipBoth and me and HasRole(me, r) then
+                ns.Debug("TRADE role %s: you both have it, not filled", r)
+            else
+                roleNames[#roleNames + 1] = r
+                for _, rule in ipairs(ns.db.roles[r].rules) do rules[#rules + 1] = rule end
+            end
         end
         ns.Debug("TRADE roles: %s rules: %d", table.concat(roleNames, ","), #rules)
         if #rules > 0 then

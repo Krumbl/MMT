@@ -2716,7 +2716,7 @@ ns.RegisterPage("trade", "Trade / Mail / Vendor", function(page)
     V:Note("Lists are roles from the Roles page: create e.g. \"Sell\" and \"Keep\" with their items and rules (item, quality, Bind on Equip, item group). The never-sell list wins, greys included.")
 
     -- Trading (top right) ----------------------------------------------------------------
-    local TRADE_H = 42 + UI.ROW + (UI.ROW + 2) + 58 + 56 + 8
+    local TRADE_H = 42 + UI.ROW + UI.ROW + (UI.ROW + 2) + 36 + 56 + 8
     local tt, T = Tile(page, X2, TOP, TILE_W, TRADE_H, "Trading", "Interface\\Icons\\INV_Misc_Bag_07")
     local exclBtn = UI.Button(tt, 110, "Exclusion List", function() ns.OpenExclusionList(page:GetParent()) end)
     exclBtn:SetHeight(20)
@@ -2725,18 +2725,22 @@ ns.RegisterPage("trade", "Trade / Mail / Vendor", function(page)
     local gtr, str = Opt("trade", "enabled")
     T:Check("Fill trades from role rules", gtr, str,
         "When you open a trade with a team member, the items their roles ask for go into the trade window. You still accept the trade yourself. /mmt trade fills it again.")
+    local gsb, ssb = Opt("trade", "skipBoth")
+    T:Check("Don't fill with roles you both have", gsb, ssb,
+        "A role the trade partner has and you have too (e.g. both \"greys\"): its items stay with you, only the partner's other roles fill the trade. Roles under \"Share among team\" are still shared evenly.")
     local function ShareChoices()
         local l = {}
         for _, c in ipairs(RoleChoices()) do if c.value ~= "" then l[#l + 1] = c end end
         return l
     end
-    T:Add(UI.MultiDropdown(tt, TILE_IN, "Share among team", ShareChoices,
+    local shareDrop = T:Add(UI.MultiDropdown(tt, TILE_IN, "Share among team", ShareChoices,
         function(role) ns.ShareRoles() return ns.db.trade.shareRoles[role] and true or false end,
         function(role)
             ns.ShareRoles()
             ns.db.trade.shareRoles[role] = not ns.db.trade.shareRoles[role] or nil
         end), UI.ROW + 2)
-    T:Note("Pick any number of roles. The items of each are split evenly among the members that have that role. In a trade between two of them, the one above the even share gives what the other is missing.")
+    UI.Tooltip(shareDrop, "Share among team", "Pick any number of roles. The items of each are split evenly among the members that have that role. In a trade between two of them, the one above the even share gives what the other is missing.")
+    T:Note("Picked roles are split evenly among their members.")
     local shareInfo = UI.Label(tt, "")
     shareInfo:SetWidth(TILE_IN)
     shareInfo:SetJustifyH("LEFT")
@@ -2751,19 +2755,26 @@ ns.RegisterPage("trade", "Trade / Mail / Vendor", function(page)
     local gme, sme = Opt("mail", "enabled")
     B:Check("\"Mail to team\" at the mailbox", gme, sme,
         "Shows the \"MMT Auto-Mailing\" window next to the mailbox: its \"Mail to team\" button sends every item in your bags that another team member's role wants to that member (team order; items your own role wants stay), 12 items per mail. The window lists each mail (to whom, for which role, how many items; a stack counts as one), each can be ticked off, and shows the postage.")
+    local gmb, smb = Opt("mail", "skipBoth")
+    B:Check("Don't mail items of roles you both have", gmb, smb,
+        "An item whose role you have too (e.g. both \"greys\") isn't mailed to that member; it goes to the next member in team order whose role you don't have, or stays with you.")
     local ggt, sgt = Opt("mail", "goldTo")
     B:Cycle("Also mail gold to", MemberChoices, ggt, sgt)
     local gkg, skg = Opt("mail", "keepGold")
     B:Slider("Keep gold", 0, 1000, 10, gkg, skg)
 
-    B:Header("Guild bank")
+    B:Space(6)   -- (guild bank; no header line: the tile has no room to spare)
     local gge, sge = Opt("gbank", "enabled")
     B:Check("\"Deposit\" button at the guild bank", gge, sge,
         "Puts the items of the role below into the chosen tab, and optionally the gold above the amount to keep.")
     local ggr, sgr = Opt("gbank", "role")
     B:Cycle("Deposit items of role", RoleChoices, ggr, sgr)
     local gtb, stb = Opt("gbank", "tab")
-    B:Slider("Tab", 1, 8, 1, gtb, stb)
+    B:Cycle("Guild bank tab", function()
+        local l = {}
+        for i = 1, 8 do l[#l + 1] = { value = i, text = "Tab " .. i } end
+        return l
+    end, gtb, stb)
     local ggg, sgg = Opt("gbank", "gold")
     B:Check("Also deposit gold above \"Keep gold\"", ggg, sgg)
     local gbk, sbk = Opt("gbank", "keepGold")

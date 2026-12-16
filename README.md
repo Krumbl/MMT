@@ -5,7 +5,7 @@
 # MMT - Manage My Team
 
 A lean multiboxing assistant for World of Warcraft: Forever (interface 16001).
-Version 1.4.19: core addon (MMT) plus optional modules (MMT_*).
+Version 1.4.20: core addon (MMT) plus optional modules (MMT_*).
 To install, download the repository (Code > Download ZIP) and copy the four `MMT*` folders.
 
 ## Install
@@ -769,7 +769,11 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     sold by hand (or by another addon) is bought back from the vendor right away, with
     a chat line.
   - Trade: "Fill trades from role rules" puts the items the partner's roles want into
-    the trade window (it was on the Roles page). "Share among team" picks any number
+    the trade window (it was on the Roles page); "Don't fill with roles you both have"
+    (on) leaves out a role you have too (e.g. both "greys"). The same option for "Mail to
+    team" (Bank & Mailing tile) passes such an item on to the next member in team order
+    whose role you don't have, else keeps it. The guild bank tab is a dropdown now.
+    "Share among team" picks any number
     of roles; the items of each are split evenly among the members that have that role: every member's MMT
     reports its counts, the share per item is the total of the role members divided by
     their number (rounded down), and in a trade between two members the one above the

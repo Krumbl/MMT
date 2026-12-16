@@ -12,7 +12,7 @@ ns.defaults = {
     -- Team & roles ---------------------------------------------------------
     team  = {},   -- [key "First-Last"] = { name, last, class, order, roles = {[role]=true} }
     roles = {},   -- [role name] = { rules = { rule, ... } }
-    trade = { enabled = true, shareRoles = {} },   -- shareRoles: [role] = true, shared evenly among its members
+    trade = { enabled = true, skipBoth = true, shareRoles = {} },   -- shareRoles: [role] = true, shared evenly among its members; skipBoth: no items of roles both have
 
     -- where team windows show: see TeamWindows.lua
     teamWindows = { show = "ALL", except = {} },
@@ -177,7 +177,7 @@ ns.defaults = {
                  altSell = true,                          -- Alt + selling an item by hand: the team sells the same item
                  altBuy = true,                           -- Alt + buying an item by hand: the team buys the same item (limited stock shared out)
                  buy = false, buyList = {} },            -- buy list: { itemID, name, count, chars = { teamKey, ... } or nil = every character }
-    mail     = { enabled = true, goldTo = "", keepGold = 100 },     -- mailbox button: role items to the team, gold above keepGold
+    mail     = { enabled = true, skipBoth = true, goldTo = "", keepGold = 100 },     -- mailbox button: role items to the team (skipBoth: not of roles both have), gold above keepGold
     gbank    = { enabled = true, role = "", tab = 1, gold = false, keepGold = 100 },   -- guild bank button
     -- automations
     mount    = { mount = true, dismount = true, chosen = 0 },   -- with the leader; chosen: the "Mount team: chosen mount" key (0 = random favourite)

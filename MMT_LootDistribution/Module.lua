@@ -106,6 +106,7 @@ local M = MMT.NewModule({
         lrOn      = true,              -- a failed loot try (corpse busy): close the empty window, tell the team
         lrYield   = true,              -- a team member waits for my corpse: take my quest items, close my window (not on the FTL leader)
         lrCue     = true,              -- "Loot again: ..." where the boss loot reminders show
+        lrCueBoss = false,             -- ... only for tries on a boss's corpse (not trash)
     },
 })
 -- per character, not shared by the settings sync: today's Reals, the learned quest drops

@@ -14,6 +14,8 @@
 --   4. where the reminders show (Boss Loot > "Show the reminder"): "Loot again:
 --      Moira, Nylra" as raid warning text with a sound, when the corpse is free (or 3
 --      seconds after the first failed try), until they have looted it (20 s at most).
+--      "Only for bosses" (lrCueBoss): only tries on a boss's corpse - the try sends ":B"
+--      after the name (LRW:<guid>:<name>:B), as the trying character knows the corpse.
 -- Instances hide GUIDs in combat: then a try and a free corpse are matched by time.
 -- /mmt debug and the debug log: every loot window (items, source, target, what the
 -- game says about the corpse), the game's errors near looting, and the messages.
@@ -70,6 +72,16 @@ end
 
 local function SameCorpse(a, b) return a == nil or b == nil or a == "-" or b == "-" or a == b end
 
+-- a boss's corpse? (Boss Loot's known boss corpses; the dead unit's boss flag / level;
+-- a hidden GUID right after a boss kill counts as the boss)
+local BOSS_RECENT = 90
+local function IsBossCorpse(guid, unit)
+    if guid and guid ~= "-" and mod.BossLootKnown and mod.BossLootKnown(guid) then return true end
+    if unit and (Safe(UnitIsBossMob, unit) or Safe(UnitClassification, unit) == "worldboss" or Safe(UnitLevel, unit) == -1) then return true end
+    if (not guid or guid == "-") and mod.BossLootRecentKill and mod.BossLootRecentKill(BOSS_RECENT) then return true end
+    return false
+end
+
 ---------------------------------------------------------------------------
 -- This character's tries
 ---------------------------------------------------------------------------
@@ -78,23 +90,25 @@ local want                 -- { at, guid, name }: a failed try, waiting for the 
 local window               -- { at, guid, items, fromItem }: the loot window open now
 local waiting = {}         -- [key] = { at, guid, name }: team members that want to loot again (reminder side)
 
-local function Send(tag, guid, name)
+local function Send(tag, guid, name, boss)
     local body = ("%s:%s"):format(tag, guid or "-")
-    if name then body = body .. ":" .. mod.Esc(name) end
+    if name or boss then body = body .. ":" .. mod.Esc(name or "") end
+    if boss then body = body .. ":B" end
     MMT.SendToTeam(body, true, "ALERT")
     M:Debug("loot retry: sent %s", body)
 end
 
 local OnWant, OnGot, OnFree   -- (reminder side, below)
 
-local function Want(guid, name, why)
+local function Want(guid, name, why, unit)
     local now = GetTime()
     if want and now - want.at < 1.5 and SameCorpse(want.guid, guid) then return end   -- (error and empty window of one try)
+    local boss = IsBossCorpse(guid, unit)
     want = { at = now, guid = guid, name = name }
     lrs.wants = lrs.wants + 1
-    M:Debug("loot retry: try failed (%s) on %s %s - waiting to loot again", why, tostring(name), Short(guid))
-    Send("LRW", guid, name)
-    OnWant(MMT.PlayerFull(), guid, name)
+    M:Debug("loot retry: try failed (%s) on %s %s%s - waiting to loot again", why, tostring(name), Short(guid), boss and " (boss)" or "")
+    Send("LRW", guid, name, boss)
+    OnWant(MMT.PlayerFull(), guid, name, boss)
 end
 
 local function LootLog(event, autoLoot, fromItem)
@@ -129,7 +143,7 @@ M:On("LOOT_OPENED", function(autoLoot, fromItem)
         local _, has = CorpseState(tg)
         if has ~= false then
             lrs.empty = lrs.empty + 1
-            Want(tg or "-", tn, "empty loot window")
+            Want(tg or "-", tn, "empty loot window", select(3, TargetCorpse()))
             C_Timer.After(0.1, function()
                 if window and window.items == 0 then
                     lrs.closedEmpty = lrs.closedEmpty + 1
@@ -185,7 +199,7 @@ M:On("UI_ERROR_MESSAGE", function(id, msg)
         tostring(tn), Short(tg), window and ("open, " .. tostring(window.items) .. " items") or "closed")
     if busy and On() then
         lrs.busyErr = lrs.busyErr + 1
-        Want(tg or "-", tn, "game error")
+        Want(tg or "-", tn, "game error", select(3, TargetCorpse()))
         if window and (window.items or 0) == 0 then pcall(CloseLoot) end
     end
 end)
@@ -237,8 +251,14 @@ local function Cue(why)
     if not (On() and M.db.lrCue ~= false and mod.BossLootShowsHere and mod.BossLootShowsHere()) then return end
     if GetTime() - cueAt < 1.5 then return end
     local names = {}
-    for key in pairs(waiting) do names[#names + 1] = Who(key) end
-    if #names == 0 then return end
+    local bossOnly = M.db.lrCueBoss == true
+    for key, e in pairs(waiting) do
+        if not bossOnly or e.boss then names[#names + 1] = Who(key) end
+    end
+    if #names == 0 then
+        if bossOnly and next(waiting) then M:Debug("loot retry: no reminder (%s): not a boss's corpse", why) end
+        return
+    end
     table.sort(names)
     cueAt = GetTime()
     lrs.cues = lrs.cues + 1
@@ -248,9 +268,11 @@ local function Cue(why)
     if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_OPEN or 875, "Master") end
 end
 
-OnWant = function(key, guid, name)
+OnWant = function(key, guid, name, boss)
     lastWantHeard = GetTime()
-    local e = { at = GetTime(), guid = guid, name = name }
+    -- (a try from an older client says nothing about bosses: checked here)
+    if boss == nil then boss = IsBossCorpse(guid) end
+    local e = { at = GetTime(), guid = guid, name = name, boss = boss }
     waiting[key] = e
     -- my open window holds that corpse: free it
     if not MMT.IsSelf(key) and window and SameCorpse(window.guid, guid) then Yield(key) end
@@ -272,7 +294,10 @@ M:Listen("TEAM_MESSAGE", function(key, _, text)
     if guid == "" then guid = "-" end
     M:Debug("loot retry: got %s from %s (%s)", tag, MMT.Repr(key), Short(guid))
     if not On() then return end
-    if tag == "LRW" then OnWant(key, guid, rest ~= "" and mod.Unesc(rest) or nil)
+    if tag == "LRW" then
+        local name, flag = rest:match("^(.-):(B)$")
+        if not flag then name = rest end
+        OnWant(key, guid, name ~= "" and mod.Unesc(name) or nil, flag and true or nil)
     elseif tag == "LRS" then OnGot(key)
     else OnFree(guid) end
 end)
@@ -281,8 +306,8 @@ function mod.LootRetryReport(add)
     Prune()
     local names = {}
     for key, e in pairs(waiting) do names[#names + 1] = ("%s (%.0fs, %s)"):format(MMT.Repr(key), GetTime() - e.at, Short(e.guid)) end
-    add(("loot retry: on=%s yield=%s cue=%s windows=%d empty=%d busyErrors=%d closedEmpty=%d tries=%d lootedAfter=%d frees=%d yielded=%d reminders=%d received=%d waiting=[%s]%s"):format(
-        tostring(M.db.lrOn ~= false), tostring(M.db.lrYield ~= false), tostring(M.db.lrCue ~= false), lrs.opened, lrs.empty, lrs.busyErr,
+    add(("loot retry: on=%s yield=%s cue=%s bossOnly=%s windows=%d empty=%d busyErrors=%d closedEmpty=%d tries=%d lootedAfter=%d frees=%d yielded=%d reminders=%d received=%d waiting=[%s]%s"):format(
+        tostring(M.db.lrOn ~= false), tostring(M.db.lrYield ~= false), tostring(M.db.lrCue ~= false), tostring(M.db.lrCueBoss == true), lrs.opened, lrs.empty, lrs.busyErr,
         lrs.closedEmpty, lrs.wants, lrs.got, lrs.frees, lrs.yielded, lrs.cues, lrs.recv, table.concat(names, ", "),
         want and (" myTry=%.0fs ago"):format(GetTime() - want.at) or ""))
     local errs = {}

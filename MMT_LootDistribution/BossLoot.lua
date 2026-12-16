@@ -305,6 +305,14 @@ local function Known(guid)
 end
 mod.BossLootKnown = Known
 
+-- a boss killed within the last sec seconds (the corpse can't be told apart when the
+-- game hides GUIDs: Loot Retry's "Only for bosses")
+function mod.BossLootRecentKill(sec)
+    local now = GetTime()
+    for _, rec in pairs(mine) do if rec.at and now - rec.at <= sec then return true end end
+    return false
+end
+
 local inWindow = {}   -- [rec] = true: the boss corpses in the open loot window
 local function ScanLoot()
     if not next(mine) or not GetNumLootItems then return end

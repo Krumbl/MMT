@@ -415,7 +415,7 @@ function mod.BossLootTab(panel, PANEL_H)
         "After someone loots a mob, everyone who needs a quest item it drops checks whether the corpse still has loot for them - the reminder names them with the item. Which mob drops what: the looter's own loot window, a list learned from the team's loot windows, and Questie when it is loaded."))
 
     -- Loot Retry (LootRetry.lua), then how the reminder works
-    local LR_H = 176
+    local LR_H = 200
     local _, LR = Tile(panel, X2, 0, TILE_W, LR_H, "Loot Retry", "Interface\\Icons\\INV_Misc_Bag_08")
     local lrDeps = {}
     LR:Check("Retry a busy corpse", function() return M.db.lrOn ~= false end, function(v) M.db.lrOn = v and true or false MMT.Refresh() end,
@@ -424,6 +424,8 @@ function mod.BossLootTab(panel, PANEL_H)
         "When a team member waits for the corpse in this character's loot window, it takes its own quest items and closes the window (after the master loot is handed out). Never on the character you play (the FTL leader).")
     lrDeps[#lrDeps + 1] = LR:Check("\"Loot again\" reminder", function() return M.db.lrCue ~= false end, function(v) M.db.lrCue = v and true or false end,
         "\"Loot again: Moira, Nylra\" as raid warning text with a sound, once the corpse is free (or 3 seconds after the failed try), on the character set in \"Show the reminder\".")
+    lrDeps[#lrDeps + 1] = LR:Check("Only for bosses", function() return M.db.lrCueBoss == true end, function(v) M.db.lrCueBoss = v and true or false end,
+        "The \"Loot again\" reminder only when the failed try was on a boss's corpse - not on trash (e.g. every character looting its own Scourgestone). The empty window is still closed and the corpse freed on trash too.")
     LR:Note("|cff999999Press your loot key again until everyone has looted.|r")
 
     local _, R = Tile(panel, X2, -(LR_H + 8), TILE_W, PANEL_H - LR_H - 8, "How it works", "Interface\\Icons\\INV_Misc_Note_01")

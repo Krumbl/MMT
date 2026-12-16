@@ -573,7 +573,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   team the corpse is free (LRF); a member that got its loot after a failed try says so
   (LRS). "\"Loot again\" reminder" (on): "Loot again: Moira, Nylra" as raid warning text
   with a sound where the boss loot reminders show, once the corpse is free (or 3 seconds
-  after the failed try), for up to 20 seconds. The debug log has every loot window (items,
+  after the failed try), for up to 20 seconds; "Only for bosses" (off) leaves out tries on
+  trash (the rest still works there). The debug log has every loot window (items,
   source, the dead unit, what the game says about the corpse) and the game's errors near
   looting; /mmt debug the counters.
 - **Quest Tracker** (module): replaces the Blizzard quest tracker with a team tracker:

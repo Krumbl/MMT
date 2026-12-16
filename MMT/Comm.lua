@@ -1099,7 +1099,9 @@ ns.On("CHAT_MSG_LOOT", function(text)
         local item, count = pat and text:match(pat)
         if item then
             local link = item:match("|H(item:[^|]+)|h")
-            if link then ns.SendToTeam(("LOOT:%d:%s"):format(tonumber(count) or 1, link), true, "BULK") end
+            -- normal priority: one short message per item, and the loot feed wants it now
+            -- (as BULK it waited behind every larger transfer, seconds in instances)
+            if link then ns.SendToTeam(("LOOT:%d:%s"):format(tonumber(count) or 1, link), true, "NORMAL") end
             return
         end
     end

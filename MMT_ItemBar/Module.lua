@@ -81,7 +81,7 @@ function mod.SendBar()
     local ids = {}
     for slot = 1, mod.MAX_SLOTS do ids[slot] = tostring(mod.Items()[slot] or 0) end
     Send(("IBA:%d:%s"):format(mod.MAX_SLOTS, table.concat(ids, ",")))
-    mod.SendCounts()
+    mod.SendCounts(true)
 end
 
 M:Listen("TEAM_MESSAGE", function(key, sender, text)
@@ -98,12 +98,12 @@ M:Listen("TEAM_MESSAGE", function(key, sender, text)
             mod.Items()[slotIndex] = (v and v > 0) and v or nil
         end
         if mod.Update then mod.Update() end
-        mod.SendCountsSoon()
+        mod.SendCountsSoon(true)
         return
     end
 
 
-    if text == "IBQ:" then mod.SendCountsSoon() return end
+    if text == "IBQ:" then mod.SendCountsSoon(true) return end
 
     local counts = text:match("^IBC:(.*)$")
     if counts then
@@ -148,7 +148,11 @@ function mod.ShownCount(id)
     return total
 end
 
-function mod.SendCounts()
+-- force: also when the counts are the same as last sent (asked for, new slots); otherwise a
+-- bag change that didn't touch the bar's items sends nothing (it used to send the same
+-- counts after every loot, crowding MMT's one message a second in instances)
+local lastSent
+function mod.SendCounts(force)
     local parts = {}
     for slot = 1, mod.MAX_SLOTS do
         local id = mod.Items()[slot]
@@ -165,16 +169,23 @@ function mod.SendCounts()
             if id then mod.counts[me][id] = { mod.OwnCount(id) } end
         end
     end
-    if #parts > 0 then Send("IBC:" .. table.concat(parts, ";"), "BULK") end
+    if #parts == 0 then return end
+    local msg = "IBC:" .. table.concat(parts, ";")
+    if msg == lastSent and not force then return end
+    lastSent = msg
+    Send(msg, "BULK")
 end
 
-local countsPending = false
-function mod.SendCountsSoon()
+local countsPending, countsForce = false, false
+function mod.SendCountsSoon(force)
+    if force == true then countsForce = true end
     if countsPending then return end
     countsPending = true
     C_Timer.After(2, function()
         countsPending = false
-        if M.enabled then mod.SendCounts() end
+        local f = countsForce
+        countsForce = false
+        if M.enabled then mod.SendCounts(f) end
     end)
 end
 
@@ -207,7 +218,7 @@ M.OnEnable = function()
     if mod.Update then mod.Update() end
     C_Timer.After(3, function()
         if not M.enabled then return end
-        mod.SendCounts()
+        mod.SendCounts(true)
         Send("IBQ:", "BULK")   -- the others' counts: this client has none after a login / reload
     end)
 end

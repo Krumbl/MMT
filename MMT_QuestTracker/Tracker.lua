@@ -50,18 +50,23 @@ f.offset = 0
 -- snapped to an edge stays there. A new scale (the Scale slider, HUF's corner grips /
 -- Shift + drag) keeps that corner in place: SetPoint's offsets are in the window's own
 -- units and grow and shrink with its scale (the window flew towards the bottom-left).
+-- f.atScale is the scale the saved point was placed at (set by mod.Layout); before that
+-- (a fresh window at scale 1 after a reload) a scale is only set, the point left alone:
+-- converting it then shrank the saved position on every /reload.
 local function Held(p) return p and (p[1] == "TOPLEFT" or p[1] == "TOPRIGHT") and p[2] == "BOTTOMLEFT" end
+local RawSetScale = f.SetScale
 do
-    local SetScale = f.SetScale
     function f:SetScale(s)
-        local old = self:GetScale() or 1
-        SetScale(self, s)
+        local old = self.atScale
+        RawSetScale(self, s)
+        if type(s) ~= "number" or s <= 0 then return end
         local p = M.db and M.db.point
-        if type(s) == "number" and s > 0 and old ~= s and Held(p) then
+        if old and old ~= s and Held(p) then
             p[3], p[4] = p[3] * old / s, p[4] * old / s
             self:ClearAllPoints()
             self:SetPoint(p[1], UIParent, "BOTTOMLEFT", p[3], p[4])
         end
+        if old then self.atScale = s end
     end
 end
 
@@ -1307,6 +1312,9 @@ end
 
 function mod.Layout()
     local cfg = M.db
+    -- the saved point is in units of the saved scale: set that scale first, as is
+    RawSetScale(f, cfg.scale or 1)
+    f.atScale = cfg.scale or 1
     f:ClearAllPoints()
     local p = cfg.point
     f:SetPoint(p[1], UIParent, p[2], p[3], p[4])

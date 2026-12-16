@@ -484,7 +484,8 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   its quest log) and skips characters whose objective is complete. A quest item nobody needs any more (everyone's
   objective is done) is handed out like other loot - its role, else "No role wants it" - or left in the loot window
   ("Quest item nobody needs"). An item the game files under "Quest" that a role lists by
-  name goes to that role unless a team member needs it for a quest. If the game still
+  name goes to that role unless a team member needs it for a quest. A Bind on Pickup quest
+  item goes, in turns, only to the members who need it for a quest (nobody: by hand). If the game still
   refuses a hand-out, that character is skipped for that item for 10 minutes.
   A character with full bags still counts as having room for a stackable item that fits
   onto a stack it carries (the master looter asks the team). Items nobody has room for

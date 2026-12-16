@@ -1465,7 +1465,7 @@ end
 -- candidate, still needs it and isn't blocked. Members who said "needs it"
 -- (Y) go first; "no objective" (U, e.g. quest starters) only if nobody has Y.
 -- Stacks usually fit, so one free slot is enough.
-local function NextQuestReceiver(slot, link, planned, needOf)
+local function NextQuestReceiver(slot, link, planned, needOf, needersOnly)
     M.store.questRR = M.store.questRR or {}
     local itemID = ItemID(link)
     local name = ItemName(link)
@@ -1488,6 +1488,7 @@ local function NextQuestReceiver(slot, link, planned, needOf)
     -- too far away) gets another try rather than the item staying in the window
     for _, pass in ipairs({ { "Y", true }, { "U", true }, { "Y", false }, { "U", false }, { "Y", false, true } }) do
         local wanted, needRoom, retry = pass[1], pass[2], pass[3]
+        if needersOnly and wanted ~= "Y" then wanted = nil end   -- (Bind on Pickup: only who needs it)
         for n = 0, #order - 1 do
             local key = order[(start - 1 + n) % #order + 1]
             local need = needOf(key, name)
@@ -1495,12 +1496,12 @@ local function NextQuestReceiver(slot, link, planned, needOf)
             local free = Free(key, planned)
             local room = free == nil or free > 0 or CanStack(key, link)
             local isBlocked = IsBlocked(link, key)
-            if need == wanted and index and (room or not needRoom) and (retry or not isBlocked) then
+            if wanted and need == wanted and index and (room or not needRoom) and (retry or not isBlocked) then
                 M.store.questRR[itemID] = key
                 M:Debug("quest %s -> %s (need %s%s)", link, MMT.Repr(key), need, retry and ", tried again after a failed hand-out" or "")
                 return key, index
             end
-            if not retry then
+            if not retry and wanted then
                 M:Debug("quest %s skip %s: need=%s candidate=%s free=%s blocked=%s", link, MMT.Repr(key),
                     tostring(need), tostring(index), tostring(free), tostring(isBlocked))
             end
@@ -1717,6 +1718,20 @@ local function Plan(needOf)
         elseif skip then
             skipped[slot] = true
             M:Debug("never loot %s (%s): left on the corpse", link, skip)
+        elseif slotType == ITEM_SLOT and link and not locked and isQuestItem and cfg.questRR and bind == BOP
+            and AnyoneNeeds(slot, link, needOf) then
+            -- a Bind on Pickup quest item a team member needs for a quest: to the members
+            -- who need it, in turns (nobody else: it would be bound to them for nothing)
+            local key, index = NextQuestReceiver(slot, link, planned, needOf, true)
+            if key then
+                M:Debug("BOP quest item %s: needed for a quest -> %s", link, MMT.Repr(key))
+                plan[#plan + 1] = { slot = slot, link = link, key = key, index = index, role = "quest (Bind on Pickup)",
+                    kind = "quest", label = link }
+                planned[key] = (planned[key] or 0) + 1
+                if not MMT.IsSelf(key) then NoteGiven(key, link) end
+            else
+                HandOut()
+            end
         elseif slotType == ITEM_SLOT and link and not locked and isQuestItem and cfg.questRR and bind ~= BOP
             and cfg.byRoles and ListedByRole(link) and not AnyoneNeeds(slot, link, needOf) then
             -- the game files it under "Quest", but a role lists this very item and nobody

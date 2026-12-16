@@ -8,6 +8,7 @@
 -- Mouse:
 --   +/- at the start of a line     collapse / expand that line (state in M.store.collapsed)
 --   [-] / [+] on the header        all zones collapsed / all zones open (quests keep their own state)
+--   +/- before the header          the whole list folded away: only "Quests 10/40" (key "h")
 --   Shift + drag                   move the window (unless locked)
 --   quest: click                   open it in the quest log
 --   quest: Shift-click             as the game's tracker: chat input open = link it, else stop tracking
@@ -43,6 +44,26 @@ f.bg = f:CreateTexture(nil, "BACKGROUND")
 f.bg:SetAllPoints()
 f.rows = {}
 f.offset = 0
+
+-- The window is held by its top corner on its side of the screen (TOPLEFT in the left
+-- half, TOPRIGHT in the right half, offsets from the screen's bottom-left), so a window
+-- snapped to an edge stays there. A new scale (the Scale slider, HUF's corner grips /
+-- Shift + drag) keeps that corner in place: SetPoint's offsets are in the window's own
+-- units and grow and shrink with its scale (the window flew towards the bottom-left).
+local function Held(p) return p and (p[1] == "TOPLEFT" or p[1] == "TOPRIGHT") and p[2] == "BOTTOMLEFT" end
+do
+    local SetScale = f.SetScale
+    function f:SetScale(s)
+        local old = self:GetScale() or 1
+        SetScale(self, s)
+        local p = M.db and M.db.point
+        if type(s) == "number" and s > 0 and old ~= s and Held(p) then
+            p[3], p[4] = p[3] * old / s, p[4] * old / s
+            self:ClearAllPoints()
+            self:SetPoint(p[1], UIParent, "BOTTOMLEFT", p[3], p[4])
+        end
+    end
+end
 
 local function SavePosition(self)
     self:StopMovingOrSizing()
@@ -1065,7 +1086,7 @@ local function FillRow(row, e, y, width)
     local column = e.collapsible or e.kind == "member" or e.kind == "quest"
         or (e.kind == "objective" and e.key)
     local textLeft = left + (column and MARKER_W or 0)
-    if e.kind == "header" then textLeft = 0 end
+    if e.kind == "header" then textLeft = e.collapsible and MARKER_W or 0 end
     local far = 0   -- room kept free at the other edge (the header's [-] / [+])
     if e.kind == "header" then
         MMT.ApplyFont(row.all.text, st.font, st.size, cfg.outline)
@@ -1076,7 +1097,7 @@ local function FillRow(row, e, y, width)
         row.all:ClearAllPoints()
         row.all:SetPoint(other, 0, 0)
         row.all:SetSize(row.all.text:GetStringWidth() + 6, h)
-        row.all:SetShown(not cfg.clickThrough)
+        row.all:SetShown(not cfg.clickThrough and not e.collapsed)
         far = row.all:GetWidth() + 4
     else
         row.all:Hide()
@@ -1143,8 +1164,11 @@ local function Draw()
             .. (mod.activeFocus and ("  " .. GREY .. "(only " .. mod.activeFocus .. ")|r") or "")
             .. ((not mod.activeFocus and mod.activeHere) and ("  " .. GREY .. "(only this zone)|r") or "")
             .. (hidden > 0 and ("  " .. GREY .. "(" .. hidden .. " untracked hidden)|r") or ""),
-            allCollapsed = mod.AllCollapsed(zones) }
+            allCollapsed = mod.AllCollapsed(zones),
+            -- its own +/-: the whole list folded away, only this line left
+            key = "h", collapsible = true, collapsed = Collapsed()["h"] and true or false }
         y = y + FillRow(Row(i), header, y, width) + 2
+        if header.collapsed then entries = {} end
     end
 
     -- the furthest offset that still fills the window (no scrolling past the end, so the
@@ -1189,6 +1213,21 @@ local function Draw()
     local height = scrolls and math.max(y + PAD, cfg.maxHeight) or (y + PAD)
     f:SetScale(cfg.scale)
     f:SetSize(cfg.width, height)
+    -- the top edge stays put: the header doesn't move as the list grows, shrinks or is
+    -- folded away. A position saved from another anchor (a drag, unlock mode, the
+    -- default) becomes the top corner on the window's side of the screen, once (Held).
+    -- (also when it now stands in the other half: the corner of that side)
+    local p = cfg.point
+    local l, r, t = f:GetLeft(), f:GetRight(), f:GetTop()
+    local W = UIParent:GetWidth() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+    if not dragging and l and r and t and W and W > 0 then
+        local right = (l + r) / 2 > W / 2
+        if not Held(p) or p[1] ~= (right and "TOPRIGHT" or "TOPLEFT") then
+            cfg.point = { right and "TOPRIGHT" or "TOPLEFT", "BOTTOMLEFT", right and r or l, t }
+            f:ClearAllPoints()
+            f:SetPoint(cfg.point[1], UIParent, "BOTTOMLEFT", cfg.point[3], cfg.point[4])
+        end
+    end
     if scrolls and maxOffset > 0 then
         local sb = f.sb
         local edge = cfg.align == "RIGHT" and "LEFT" or "RIGHT"

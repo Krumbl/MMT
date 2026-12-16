@@ -596,7 +596,10 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
   needed, marked "(MMT count)" on that character's line.
   Mouse:
   - +/- at the start of a line: collapse / expand it; [-] / [+] on the header: collapse
-    all zones / open all zones (quests you collapsed stay collapsed).
+    all zones / open all zones (quests you collapsed stay collapsed); +/- before the
+    header folds the whole list away (only "Quests 10/40" left, synced to the team).
+  - The window keeps its top corner on its side of the screen (top-left, or top-right in
+    the right half) while the list grows, shrinks or is folded, and when it is scaled.
   - Shift + drag: move the tracker (unless locked). Right-click: settings.
   - Quest: click opens it in the quest log. Shift-click works as in the game's tracker:
     with the chat input open it links the quest there, otherwise it stops tracking it

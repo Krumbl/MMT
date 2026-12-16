@@ -190,6 +190,12 @@ function mod.LiveSession() return cur, curDay end
 function mod.LiveOutsider() return outsider end
 
 -- started once the module is on (login / reload)
+-- "New session" in the window: ends the running session and starts the next
+function mod.LiveNewSession()
+    if not cur then return end
+    NewSession("started by hand")
+end
+
 function mod.LiveStart()
     if cur or not M.enabled then return end
     Prune()

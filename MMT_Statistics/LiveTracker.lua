@@ -416,6 +416,37 @@ local function Build()
         GameTooltip:Show()
     end)
     f.close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.6, 0.6, 0.6) GameTooltip:Hide() end)
+    -- new session (left of the x), asks first
+    f.new = CreateFrame("Button", nil, f)
+    f.new.icon = f.new:CreateTexture(nil, "ARTWORK")
+    f.new.icon:SetAllPoints()
+    f.new.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    f.new.icon:SetVertexColor(0.6, 0.6, 0.6)
+    f.new:SetScript("OnClick", function()
+        if StaticPopupDialogs and StaticPopup_Show then
+            StaticPopupDialogs.MMT_LIVE_NEW_SESSION = StaticPopupDialogs.MMT_LIVE_NEW_SESSION or {
+                text = "Start a new session?\nThe running one ends now and stays in Session Details.",
+                button1 = YES or "Yes", button2 = NO or "No",
+                OnAccept = function() mod.LiveNewSession() end,
+                timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+            }
+            StaticPopup_Show("MMT_LIVE_NEW_SESSION")
+        else
+            mod.LiveNewSession()
+        end
+    end)
+    f.new:SetScript("OnEnter", function(self)
+        self.icon:SetVertexColor(1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("New session")
+        GameTooltip:AddLine("Ends the running session and starts a new one (asks first). The ended session stays in Session Details and the export.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.new:SetScript("OnLeave", function(self) self.icon:SetVertexColor(0.6, 0.6, 0.6) GameTooltip:Hide() end)
+    -- the line below the title
+    f.sep = f:CreateTexture(nil, "BORDER")
+    f.sep:SetHeight(1)
+    f.sep:SetColorTexture(A[1], A[2], A[3], 0.45)
 
     -- simple / extended view, Session Details
     f.view = FlatButton("", function()
@@ -595,12 +626,21 @@ DoLayout = function()
         f.title:SetPoint("LEFT", f, "TOPLEFT", 6, -hdrH / 2)
         f.close:SetPoint("RIGHT", f, "TOPRIGHT", -2, -hdrH / 2)
         y = -hdrH - 4
+        f.sep:Hide()   -- (the meter's header band sets the title apart)
     else
         f.title:SetPoint("LEFT", f.icon, "RIGHT", 4, 0)
         f.close:SetPoint("TOPRIGHT", -2, -PAD + 2)
-        y = -PAD - (size + 2) - 4
+        y = -PAD - (size + 2) - 3
+        f.sep:ClearAllPoints()
+        f.sep:SetPoint("TOPLEFT", PAD, y)
+        f.sep:SetPoint("TOPRIGHT", -PAD, y)
+        f.sep:Show()
+        y = y - 4
     end
-    f.title:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
+    f.new:SetSize(h - 3, h - 3)
+    f.new:ClearAllPoints()
+    f.new:SetPoint("RIGHT", f.close, "LEFT", -1, 0)
+    f.title:SetPoint("RIGHT", f.new, "LEFT", -2, 0)
     f.title:SetJustifyH("LEFT")
 
     -- the two buttons under the title

@@ -368,8 +368,9 @@ team list. Closing it marks it as seen; `/mmt setup` opens it again.
     instances, zeppelins and ships keep it going), and when someone outside the team joins
     the group (it counts this character only then) or the last outsider leaves. With only
     team members in the group (or alone) it counts the whole team: every team member that
-    was in the group during the session. Two buttons under the title: "Extended view" /
-    "Simple view" and "Session Details".
+    was in the group during the session. A line under the title, then two buttons:
+    "Extended view" / "Simple view" and "Session Details". The round arrow next to the x
+    starts a new session by hand (asks first; the ended one stays in Session Details).
     Simple view: Session (hh:mm:ss), Kills, XP (click it: Rep), Gold (GG.SS: coins, quest
     rewards and the items' worth), Gold / Hr.
     Extended view: Session, in Combat, Kills (elites), Quests, XP / Rep, XP / Rep from

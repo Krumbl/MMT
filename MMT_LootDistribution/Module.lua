@@ -1509,6 +1509,26 @@ local function NextQuestReceiver(slot, link, planned, needOf)
     return nil
 end
 
+-- a role lists this very item (an item rule, not a quality / group / class rule)
+local function ListedByRole(link)
+    local all, roles = MMT.MembersForItem(link)
+    for _, key in ipairs(all or {}) do
+        local _, how = MMT.RoleWantsItem(roles[key], link)
+        if how == 4 then return true, key end   -- 4 = an item rule (Team.lua SPECIFIC)
+    end
+    return false
+end
+
+-- a team member here needs the item for a quest (said "Y")
+local function AnyoneNeeds(slot, link, needOf)
+    local name = ItemName(link)
+    for _, key in ipairs(HereOnly(slot, MMT.SortedMembers())) do
+        if needOf(key, name) == "Y" then return true end
+    end
+    return false
+end
+mod.ListedByRole = ListedByRole   -- (tests)
+
 ---------------------------------------------------------------------------
 -- Items no role or rule wants: round robin across the team (keeps the reserve)
 ---------------------------------------------------------------------------
@@ -1697,6 +1717,12 @@ local function Plan(needOf)
         elseif skip then
             skipped[slot] = true
             M:Debug("never loot %s (%s): left on the corpse", link, skip)
+        elseif slotType == ITEM_SLOT and link and not locked and isQuestItem and cfg.questRR and bind ~= BOP
+            and cfg.byRoles and ListedByRole(link) and not AnyoneNeeds(slot, link, needOf) then
+            -- the game files it under "Quest", but a role lists this very item and nobody
+            -- needs it for a quest: the role gets it (quest round robin only when someone needs it)
+            M:Debug("quest item %s: on a role's item list and no team member needs it for a quest - by roles", link)
+            HandOut()
         elseif slotType == ITEM_SLOT and link and not locked and isQuestItem and cfg.questRR and bind ~= BOP then
             local key, index = NextQuestReceiver(slot, link, planned, needOf)
             if key then

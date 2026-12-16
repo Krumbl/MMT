@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 _G.MMT = ns
 ns.title = "MMT"
-ns.version = "1.4.18"
+ns.version = "1.4.19"
 ns.prefix = "MMT"
 ns.LOGO = "Interface\\AddOns\\MMT\\Media\\Logo"   -- the MMT mark (Media/Logo.tga)
 ns.ICON = "Interface\\AddOns\\MMT\\Media\\Icon"   -- the mark on a dark tile (Media/Icon.tga)
@@ -320,9 +320,34 @@ local function ClassLabel(class)
     return names[class] or (class:sub(1, 1) .. class:sub(2):lower())
 end
 
--- the name for a mode (nil mode = the current setting)
+-- an own name set for this member (Team > Privacy > Own names), nil when none or the
+-- setting is "Full name" (real names, also for debugging)
+local OWN_MAX = 24
+local function OwnName(key)
+    local p = ns.db and ns.db.privacy
+    local n = p and p.nameMode ~= "FULL" and type(p.names) == "table" and p.names[key]
+    if type(n) == "string" and n ~= "" then return n end
+end
+function ns.OwnName(key) return OwnName(key) end
+
+-- set (or with "" / nil clear) a member's own name; the whole team gets it with the Team settings
+function ns.SetOwnName(key, text)
+    if not (key and ns.db and ns.db.privacy) then return end
+    text = type(text) == "string" and text:gsub("|", ""):match("^%s*(.-)%s*$") or ""
+    if #text > OWN_MAX then text = text:sub(1, OWN_MAX) end
+    ns.db.privacy.names = ns.db.privacy.names or {}
+    ns.db.privacy.names[key] = text ~= "" and text or nil
+    ns.Fire("STATUS_CHANGED")
+    if ns.PrivacyChanged then ns.PrivacyChanged() end
+end
+
+-- the name for a mode (nil mode = the current setting, an own name first)
 function ns.NameFor(key, mode)
     if not key then return "?" end
+    if not mode then
+        local own = OwnName(key)
+        if own then return own end
+    end
     mode = mode or NameMode()
     local m = Member(key)
     if mode == "FULL" then return ns.RealName(key) end
@@ -349,6 +374,8 @@ function ns.NameFor(key, mode)
 end
 
 function ns.ShownName(key) return ns.NameFor(key) end
+-- the name the setting gives, without an own name (the Own names window's labels)
+function ns.AutoName(key) return ns.NameFor(key, NameMode()) end
 
 -- All of these follow the privacy setting (kept for modules and older code).
 ns.FirstName = ns.ShownName      -- windows
